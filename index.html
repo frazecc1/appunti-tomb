@@ -337,4 +337,89 @@ if(!t)return setP(d>0?{playing:false,pos:0}:{playing:true,pos:0,ref:iso()},pst.v
 const l=trs.filter(x=>x.playlist==t.playlist),n=l[l.indexOf(t)+d]||(d<0?t:null);
 setP(n?{vid:n.vid,title:n.title,playing:true,pos:0,ref:iso()}:{playing:false,pos:0},pst.vid)};
 // ---- FINE NUOVA GESTIONE PLAYLIST ----
+// ---- NOVITÀ: incolla SOTTO "// ---- FINE NUOVA GESTIONE PLAYLIST ----" e SOPRA "init();" ----
+document.head.insertAdjacentHTML('beforeend',`<style>
+header{flex-wrap:wrap}
+.nh,.nr{display:grid;grid-template-columns:160px 1fr 180px 40px;gap:6px;margin:6px 0;align-items:start}
+.nr textarea{width:100%;min-height:90px;resize:vertical}.nr .ow{grid-column:1/-1;color:var(--gold)}
+@media(max-width:700px){.nh{display:none}.nr{grid-template-columns:1fr}}
+body.light{--bg:#f4efe1;--pn:#e6dfc8;--ink:#2a2418;--mut:#6b6b55}
+body.light button,body.light input,body.light textarea,body.light select{background:#fffdf5;color:var(--ink);border-color:#bfb594}
+body.light button{background:var(--gold);color:#1a1405}body.light button.g{background:#fffdf5;color:var(--ink)}
+body.light #bar,body.light #qp{background:#ece5cf;border-color:#bfb594}body.light .pc{background:#fffdf5;border-color:#bfb594}body.light .pc.on{background:#f3e3b0}
+body.light .tr{border-color:#d3caa8}body.light #fs{background:#f1e6c8}
+</style>`);
+const ea=t=>esc(t).replace(/"/g,'&quot;');
+const nick=n=>{const u=users.find(x=>x.name==n);return u&&u.nick?u.nick+' ('+n+')':n};
+const chk=async(q,msg)=>{const r=await q.select();if(fail(r))return false;if(!r.data||!r.data.length){alert(msg||'Supabase non permette questa operazione: esegui lo script aggiorna-db.sql');return false}return true};
+const applyTheme=()=>document.body.classList.toggle('light',localStorage.theme=='light');
+
+// ---- Playlist esistenti: rinomina / privata / elimina con errori visibili ----
+const _rm=renderM;renderM=function(){_rm();const P=pls.find(x=>x.id==bp);if(!P||!$('pd2'))return;
+$('pr').onclick=async()=>{const n=prompt('Nuovo nome',P.name);if(n&&n.trim()&&await chk(sb.from('playlists').update({name:n.trim()}).eq('id',P.id)))loadMusic()};
+$('pv2').onclick=async()=>{if(await chk(sb.from('playlists').update({private:!P.private}).eq('id',P.id)))loadMusic()};
+$('pd2').onclick=async()=>{if(!confirm('Eliminare la playlist "'+P.name+'" e tutti i suoi brani?'))return;if(fail(await sb.from('tracks').delete().eq('playlist',P.id)))return;if(await chk(sb.from('playlists').delete().eq('id',P.id)))loadMusic()};
+$('mtr').querySelectorAll('[data-r]').forEach(e=>e.onclick=async()=>{const t=trs.find(x=>x.id==e.dataset.r),n=prompt('Nuovo nome',t.title);if(n&&n.trim()&&await chk(sb.from('tracks').update({title:n.trim()}).eq('id',t.id)))loadMusic()});
+$('mtr').querySelectorAll('[data-x]').forEach(e=>e.onclick=async()=>{if(confirm('Eliminare questo brano?')&&await chk(sb.from('tracks').delete().eq('id',e.dataset.x)))loadMusic()})};
+
+// ---- Play e pausa separati ----
+const pz=document.createElement('button');pz.className='g';pz.id='pz';pz.textContent='⏸';pz.title='Pausa';$('pp').after(pz);$('pp').textContent='▶';$('pp').title='Play';
+$('pp').onclick=()=>{initYT();if(!pst.vid||pst.playing)return;setP({playing:true,pos:+pst.pos||0,ref:iso()})};
+pz.onclick=()=>{if(!pst.vid||!pst.playing)return;setP({playing:false,pos:yt&&yt.getCurrentTime?yt.getCurrentTime():elapsed()})};
+
+// ---- Colore esagoni (predefinito per tutti + singolo) ----
+let hexDef='#4a4a4a';
+const _dr=draw;draw=function(){_dr();const o=$('ov'),P=()=>[...o.querySelectorAll('polygon[fill="#c9a24b"]')];
+Object.keys(hexes).forEach(id=>{const c=hexes[id].color;if(!c)return;const[a,b]=id.split('-').map(Number),[x,y]=cen(a,b),pts=poly(x,y,grid.R),f=P().find(p=>p.getAttribute('points')==pts);
+if(f){f.setAttribute('fill',c);f.setAttribute('stroke',c);f.setAttribute('fill-opacity','.6')}else if($('hv'))$('hv').insertAdjacentHTML('beforebegin',`<polygon points="${pts}" fill="${c}" fill-opacity=".6" stroke="${c}" stroke-width="1"/>`)});
+P().forEach(p=>{p.setAttribute('fill',hexDef);p.setAttribute('stroke',hexDef);p.setAttribute('fill-opacity','.6')})};
+const _ld=load;load=async function(){await _ld();const r=await sb.from('settings').select('*').eq('k','hexcolor'),c=r.data&&r.data[0]&&r.data[0].v&&r.data[0].v.c;if(c&&c!=hexDef){hexDef=c;draw()}};
+const _oh=openHex;openHex=function(id){_oh(id);const sh=$('sheet'),h=hexes[id]||{};let col=h.color||null,dirty=false;
+const row=document.createElement('div');row.className='row';row.innerHTML=`<label>Colore esagono <input type="color" id="hc" value="${col||hexDef}"></label><button class="g" id="hcr">Predefinito</button>`;sh.querySelector('.row').after(row);
+$('hc').oninput=()=>{col=$('hc').value;dirty=true};$('hcr').onclick=()=>{col=null;dirty=true;$('hc').value=hexDef};
+const sv=$('sv').onclick;$('sv').onclick=async()=>{await sv();if(dirty){const r=await sb.from('hexes').update({color:col}).eq('id',id);if(r.error)alert('Colore non salvato: '+r.error.message+' (esegui aggiorna-db.sql)');await load()}}};
+
+// ---- Profilo e impostazioni ----
+function applyProfile(){if(!me)return;const w=$('who');w.textContent=(me.nick||me.name)+(me.role=='master'?' - master':'');let a=$('mav');if(!a){a=document.createElement('img');a.id='mav';a.style.cssText='width:32px;height:32px;border-radius:50%;object-fit:cover';w.before(a)}a.style.display=me.avatar?'':'none';if(me.avatar)a.src=U(me.avatar)}
+const _st=start;start=async function(u){await _st(u);applyTheme();applyProfile()};
+const _os=openSettings;openSettings=function(){_os();const sh=$('sheet'),L=localStorage.theme=='light',d=document.createElement('div');
+d.innerHTML=`<h3>Aspetto</h3><div class="row"><button class="g" id="th">Tema ${L?'chiaro':'scuro'}: passa a ${L?'scuro':'chiaro'}</button></div><h3>Profilo</h3><div class="row">${me.avatar?`<img src="${U(me.avatar)}" style="width:48px;height:48px;border-radius:50%;object-fit:cover">`:''}<input type="file" id="avf" accept="image/*"><button id="avu">Carica foto</button></div><div class="row"><input id="nk" value="${ea(me.nick||'')}" placeholder="Nome in gioco" style="flex:1"><button id="nks">Salva nome</button></div>${me.role!='player'?`<h3>Colore degli esagoni modificati (per tutti)</h3><div class="row"><input type="color" id="hd" value="${hexDef}"><button id="hds">Salva</button></div>`:''}`;
+sh.querySelector('.row').after(d);
+$('th').onclick=()=>{localStorage.theme=L?'dark':'light';applyTheme();openSettings()};
+$('avu').onclick=async()=>{const f=$('avf').files[0];if(!f)return;const s=await shrink(f,256),p='avatars/'+Date.now()+'_'+me.name.replace(/[^\w.-]/g,'_')+'.webp';if(fail(await sb.storage.from('files').upload(p,s)))return;if(!await chk(sb.from('users').update({avatar:p}).eq('name',me.name)))return;me.avatar=p;applyProfile();openSettings()};
+$('nks').onclick=async()=>{const n=$('nk').value.trim()||null;if(!await chk(sb.from('users').update({nick:n}).eq('name',me.name)))return;me.nick=n;applyProfile();alert('Nome salvato')};
+if($('hds'))$('hds').onclick=async()=>{const c=$('hd').value;if(fail(await sb.from('settings').upsert({k:'hexcolor',v:{c}})))return;hexDef=c;draw();alert('Colore salvato per tutti')}};
+$('st').onclick=openSettings;
+
+// ---- Nuove pagine: Appunti giocatori e SCHEDA PG ----
+const mkV=id=>{const v=document.createElement('div');v.className='view';v.id=id;v.style.cssText='display:none;padding:12px';return v};
+const nv=mkV('notes'),sc=mkV('sheets');$('music').after(nv,sc);
+const mkB=(id,t,v)=>{const b=document.createElement('button');b.className='g';b.id=id;b.textContent=t;b.onclick=()=>show(v);return b};
+$('tH').after(mkB('tA','Appunti giocatori','A'),mkB('tS','SCHEDA PG','S'));
+const _sh=show;show=function(t){_sh(t);nv.style.display=t=='A'?'block':'none';sc.style.display=t=='S'?'block':'none';if(t=='A')renderA();if(t=='S')renderS()};
+const ttl=t=>`<h2 style="flex:1;margin:0;color:var(--gold);font-weight:normal">${t}</h2>`;
+
+let nf='';
+async function renderA(){
+const M=me.role!='player';let q=sb.from('notes').select('*').order('created_at');if(!M)q=q.eq('owner',me.name);
+const r=await q;if(r.error){nv.innerHTML='<p>Errore: '+esc(r.error.message)+'<br>Esegui lo script aggiorna-db.sql su Supabase.</p>';return}
+const R=r.data||[];
+nv.innerHTML=`<div style="max-width:1100px;margin:0 auto"><div class="row">${ttl('Appunti dei giocatori')}${M?`<select id="nf"><option value="">Tutti i giocatori</option>${[...new Set(R.map(x=>x.owner))].map(o=>`<option value="${ea(o)}" ${o==nf?'selected':''}>${esc(nick(o))}</option>`).join('')}</select>`:''}<button id="nadd">+ Nuova riga</button></div><div class="nh"><b>Data (in gioco)</b><b>Appunto</b><b>Note (sessione…)</b><span></span></div>${R.filter(x=>!nf||x.owner==nf).map(x=>`<div class="nr" data-id="${x.id}">${M?`<small class="ow">${esc(nick(x.owner))}</small>`:''}<input data-f="gdate" value="${ea(x.gdate)}" placeholder="es. 3 Flamerule, anno 1489"><textarea data-f="body" placeholder="Cosa è successo…">${esc(x.body)}</textarea><input data-f="note" value="${ea(x.note)}" placeholder="Sessione 5…"><button class="g" data-del title="Elimina riga">✕</button></div>`).join('')||'<small>Nessuna riga: premi "+ Nuova riga"</small>'}</div>`;
+if($('nf'))$('nf').onchange=()=>{nf=$('nf').value;renderA()};
+$('nadd').onclick=async()=>{if(fail(await sb.from('notes').insert({owner:me.name,gdate:'',body:'',note:''})))return;renderA()};
+const fit=t=>{t.style.height='auto';t.style.height=Math.max(90,t.scrollHeight)+'px'};
+nv.querySelectorAll('textarea').forEach(t=>{fit(t);t.oninput=()=>fit(t)});
+nv.querySelectorAll('[data-f]').forEach(e=>e.onchange=async()=>{await chk(sb.from('notes').update({[e.dataset.f]:e.value}).eq('id',e.closest('.nr').dataset.id))});
+nv.querySelectorAll('[data-del]').forEach(b=>b.onclick=async()=>{if(confirm('Eliminare questa riga?')&&await chk(sb.from('notes').delete().eq('id',b.closest('.nr').dataset.id)))renderA()})}
+
+async function renderS(){
+const M=me.role!='player';let q=sb.from('sheets').select('*').order('created_at');if(!M)q=q.eq('owner',me.name);
+const r=await q;if(r.error){sc.innerHTML='<p>Errore: '+esc(r.error.message)+'<br>Esegui lo script aggiorna-db.sql su Supabase.</p>';return}
+const D=r.data||[],own=M?[me.name,...users.filter(u=>u.name!=me.name&&(u.role=='player'||D.some(x=>x.owner==u.name))).map(u=>u.name)]:[me.name];
+sc.innerHTML=`<div style="max-width:900px;margin:0 auto"><div class="row">${ttl('SCHEDA PG')}</div><div class="row"><input type="file" id="sff" accept="*/*"><button id="sfu">Carica la mia scheda</button></div>${own.map(o=>{const u=users.find(x=>x.name==o)||{},F=D.filter(x=>x.owner==o);return`<h3>${u.avatar?`<img src="${U(u.avatar)}" style="width:28px;height:28px;border-radius:50%;object-fit:cover;vertical-align:middle"> `:''}${esc(nick(o))}</h3>`+(F.map(f=>`<div class="tr" style="flex-wrap:wrap"><a target="_blank" href="${U(f.path)}">${isI(f)?`<img src="${U(f.path)}" style="max-width:100%;max-height:260px;display:block">`:'📎 '+esc(f.name)}</a>${o==me.name||M?`<button class="g" data-d="${f.id}">Elimina</button>`:''}</div>`).join('')||'<small>Nessuna scheda caricata</small>')}).join('')}</div>`;
+$('sfu').onclick=async()=>{const f=$('sff').files[0];if(!f)return;if(f.size>25e6)return alert('File troppo grande (max 25 MB)');const p='sheets/'+me.name.replace(/[^\w.-]/g,'_')+'/'+Date.now()+'_'+f.name.replace(/[^\w.-]/g,'_');$('sfu').textContent='...';
+if(fail(await sb.storage.from('files').upload(p,f))){$('sfu').textContent='Carica la mia scheda';return}
+fail(await sb.from('sheets').insert({owner:me.name,name:f.name,path:p}));renderS()};
+sc.querySelectorAll('[data-d]').forEach(b=>b.onclick=async()=>{const f=D.find(x=>x.id==b.dataset.d);if(!confirm('Eliminare questa scheda?'))return;await sb.storage.from('files').remove([f.path]);if(await chk(sb.from('sheets').delete().eq('id',f.id)))renderS()})}
+// ---- FINE NOVITÀ ----
 </script></body></html>
