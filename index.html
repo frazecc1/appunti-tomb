@@ -40,8 +40,9 @@ a{color:var(--gold)}
 #cal{display:none;padding:8px;background:var(--pn);gap:8px;flex-wrap:wrap;align-items:center;font-size:13px}
 </style></head><body class="lg">
 <div id="login"><h1>Chi sei?</h1><div id="ulist"></div><div id="err"></div></div>
-<header id="hd" style="display:none"><b id="who"></b><button class="g" id="tM">Mappa</button><button class="g" id="tN">Musica</button><button class="g" id="out">Esci</button></header>
-<div id="cal"><label>Raggio <input id="cR" type="range" min="6" max="16" step="0.05"></label><label>X <input id="cX" type="range" min="-30" max="40" step="0.25"></label><label>Y <input id="cY" type="range" min="-30" max="40" step="0.25"></label><label>Colore <input id="cC" type="color" value="#ffffff"></label><span id="sw" style="display:flex;gap:4px"></span><label>Spessore <input id="cW" type="range" min=".2" max="2.5" step=".1" value=".6"></label><button id="cS">Salva</button></div>
+<header id="hd" style="display:none"><b id="who"></b><button class="g" id="tM">Mappa</button><button class="g" id="tN">Musica</button><button class="g" id="tH" style="display:none">Handout</button><button class="g" id="st">⚙</button><button class="g" id="out">Esci</button></header>
+<div class="view" id="hand" style="display:none;padding:12px"></div>
+<div id="cal"><label>Raggio <input id="cR" type="range" min="6" max="16" step="0.05"><input id="nR" type="number" step="0.05" style="width:74px"></label><label>X <input id="cX" type="range" min="-30" max="40" step="0.25"><input id="nX" type="number" step="0.25" style="width:74px"></label><label>Y <input id="cY" type="range" min="-30" max="40" step="0.25"><input id="nY" type="number" step="0.25" style="width:74px"></label><label>Colore <input id="cC" type="color" value="#ffffff"></label><span id="sw" style="display:flex;gap:4px"></span><label>Spessore <input id="cW" type="range" min=".2" max="2.5" step=".1" value=".6"></label><button id="cS">Salva</button></div>
 <div class="view" id="mapv" style="display:none"><div class="side" id="sl"><button id="zi">+</button><button id="zo">−</button><button id="gr" class="g">#</button></div>
 <div id="stage"><div id="wrap"><img id="map" src="map.jpg" alt="Mappa di Chult"><svg id="ov" viewBox="0 0 946 1283"></svg></div></div>
 <div class="side" id="sr"><div id="pv"><small>Tocca un esagono</small></div></div></div>
@@ -63,24 +64,24 @@ async function init(){
  users=r.data||[];
  if(r.error)$('err').textContent='Errore nel caricare gli utenti: '+(r.error.message||r.error)+'\nControlla di aver eseguito setup.sql su Supabase.';
  else if(!users.length)$('err').textContent='Nessun utente trovato: esegui setup.sql su Supabase.';
- $('ulist').innerHTML='';users.forEach(u=>{const b=document.createElement('button');b.textContent=lab(u);b.onclick=()=>{localStorage.me=u.name;start(u)};$('ulist').append(b)});
- const s=users.find(u=>u.name==localStorage.me);if(s)start(s);
+ $('ulist').innerHTML='';users.forEach(u=>{const b=document.createElement('button');b.textContent=lab(u);b.onclick=async()=>{if(u.pin){const p=prompt('PIN di '+u.name+' (4 cifre)');if(!p)return;if(await hp(u.name,p)!=u.pin)return alert('PIN errato')}localStorage.me=u.name;start(u)};$('ulist').append(b)});
+ const s=users.find(u=>u.name==localStorage.me);if(s&&!s.pin)start(s);
  if(u0()){}
 }
 function u0(){return false}
 async function start(u){
- me=u;document.body.classList.remove('lg');$('login').style.display='none';$('hd').style.display='flex';$('who').textContent=lab(u);
+ me=u;document.body.classList.remove('lg');$('tH').style.display=u.role=='admin'||u.role=='master'?'':'none';$('login').style.display='none';$('hd').style.display='flex';$('who').textContent=lab(u);
  $('cal').style.display='none';show('M');await load();await loadMusic();
  sb.channel('rt').on('postgres_changes',{event:'*',schema:'public'},p=>{
   if(p.table=='player'){pst=p.new;applyP()}else if(p.table=='playlists'||p.table=='tracks')loadMusic();else load()}).subscribe();
 }
-function show(t){$('mapv').style.display=t=='M'?'flex':'none';if(t=='M')fit();$('music').style.display=t=='N'?'block':'none';$('cal').style.display=t=='M'&&me.role=='admin'?'flex':'none'}
+function show(t){$('mapv').style.display=t=='M'?'flex':'none';if(t=='M')fit();$('music').style.display=t=='N'?'block':'none';$('hand').style.display=t=='H'?'block':'none';if(t=='H')renderH();$('cal').style.display=t=='M'&&me.role=='admin'?'flex':'none'}
 $('tM').onclick=()=>show('M');$('tN').onclick=()=>show('N');$('out').onclick=()=>{localStorage.removeItem('me');location.reload()};
 async function load(){
  const[h,s,f,g]=await Promise.all([sb.from('hexes').select('*'),sb.from('secrets').select('*').eq('owner',me.name),sb.from('files').select('*').or(`private.eq.false,owner.eq."${me.name}"`),sb.from('settings').select('*').eq('k','grid')]);
  hexes={};(h.data||[]).forEach(x=>hexes[x.id]=x);sec={};(s.data||[]).forEach(x=>sec[x.hex]=x);files=f.data||[];
  if(g.data&&g.data[0])Object.assign(grid,g.data[0].v,{on:grid.on});
- ['R','X','Y'].forEach((k,i)=>$('c'+k).value=[grid.R,grid.ox,grid.oy][i]);draw();pv();
+ ['R','X','Y'].forEach((k,i)=>$('c'+k).value=$('n'+k).value=[grid.R,grid.ox,grid.oy][i]);draw();pv();
 }
 const S3=Math.sqrt(3);
 const cen=(c,r)=>[grid.ox+c*1.5*grid.R,grid.oy+r*S3*grid.R+(c&1)*S3*grid.R/2];
@@ -96,7 +97,7 @@ function draw(){
  s+='<polygon id="hv" fill="#ffe08a" fill-opacity=".55" stroke="#fff" stroke-width="1.2" style="display:none;pointer-events:none"/>';
  $('ov').innerHTML=s;
 }
-['R','X','Y'].forEach(k=>$('c'+k).oninput=()=>{grid.R=+$('cR').value;grid.ox=+$('cX').value;grid.oy=+$('cY').value;grid.on=true;draw()});
+['R','X','Y'].forEach(k=>['c','n'].forEach(p=>$(p+k).oninput=e=>{$('c'+k).value=$('n'+k).value=e.target.value;grid.R=+$('nR').value||grid.R;grid.ox=+$('nX').value;grid.oy=+$('nY').value;grid.on=true;draw()}));
 $('cS').onclick=async()=>{await sb.from('settings').upsert({k:'grid',v:{R:grid.R,ox:grid.ox,oy:grid.oy}});alert('Griglia salvata per tutti')};
 $('gr').onclick=()=>{grid.on=!grid.on;draw()};
 const fit=()=>{const s=$('stage');if(!s.clientWidth)return;$('wrap').style.width=Math.min(s.clientWidth-12,(s.clientHeight-12)*W/H)*zoom+'px'};
@@ -171,6 +172,26 @@ function applyP(force){
  if(pst.vid!=lastV||force){lastV=pst.vid;pst.playing?yt.loadVideoById(pst.vid,t):yt.cueVideoById(pst.vid,t);return}
  if(Math.abs(yt.getCurrentTime()-t)>3)yt.seekTo(t,true);
  pst.playing?yt.playVideo():yt.pauseVideo()}
+// ---- PIN, impostazioni, handout ----
+async function hp(n,p){return[...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode('tomb|'+n+'|'+p)))].map(b=>b.toString(16).padStart(2,'0')).join('')}
+$('tH').onclick=()=>show('H');$('st').onclick=openSettings;
+async function setPin(name,pin){const r=await sb.from('users').update({pin}).eq('name',name);if(r.error)return alert(r.error.message);const u=users.find(x=>x.name==name);u.pin=pin;if(me.name==name)me.pin=pin;openSettings()}
+function openSettings(){
+ const sh=$('sheet');sh.style.display='block';
+ sh.innerHTML=`<div class="row"><b style="flex:1;font-size:18px">Impostazioni</b><button class="g" id="cl">Chiudi</button></div>
+ <h3>PIN di accesso: ${me.pin?'attivo':'non attivo'}</h3>
+ <div class="row"><input id="p1" type="password" inputmode="numeric" maxlength="4" placeholder="4 cifre" style="width:110px"><button id="ps">${me.pin?'Cambia':'Attiva'}</button>${me.pin?'<button class="g" id="pd">Disattiva</button>':''}</div>
+ ${me.role=='admin'?'<h3>Admin: azzera PIN dimenticati</h3>'+(users.filter(u=>u.pin).map(u=>`<div class="tr"><span>${esc(lab(u))}</span><button class="g" data-z="${esc(u.name)}">Azzera</button></div>`).join('')||'<small>Nessun PIN attivo</small>'):''}`;
+ $('cl').onclick=()=>sh.style.display='none';
+ $('ps').onclick=async()=>{const p=$('p1').value;if(!/^\d{4}$/.test(p))return alert('Servono esattamente 4 cifre');setPin(me.name,await hp(me.name,p))};
+ if($('pd'))$('pd').onclick=()=>setPin(me.name,null);
+ sh.querySelectorAll('[data-z]').forEach(b=>b.onclick=()=>setPin(b.dataset.z,null))}
+async function renderH(){
+ const r=await sb.from('handouts').select('*').order('title');const hd=r.data||[];const q=s=>$('hand').querySelector(s);
+ $('hand').innerHTML='<div class="row"><button id="hn">+ Nuovo handout</button><small>Visibile solo a rosin e admin</small></div>'+hd.map(h=>`<details><summary>${esc(h.title)}</summary><div class="row"><input data-t="${h.id}" value="${esc(h.title)}" style="flex:1"></div><textarea data-b="${h.id}" style="width:100%;min-height:160px">${esc(h.body)}</textarea><div class="row"><button data-s="${h.id}">Salva</button><button class="g" data-x="${h.id}">Elimina</button></div></details>`).join('');
+ $('hn').onclick=async()=>{const t=prompt('Titolo');if(t){await sb.from('handouts').insert({title:t,body:''});renderH()}};
+ $('hand').querySelectorAll('[data-s]').forEach(b=>b.onclick=async()=>{const i=b.dataset.s;await sb.from('handouts').update({title:q(`[data-t="${i}"]`).value,body:q(`[data-b="${i}"]`).value}).eq('id',i);alert('Salvato')});
+ $('hand').querySelectorAll('[data-x]').forEach(b=>b.onclick=async()=>{if(confirm('Eliminare questo handout?')){await sb.from('handouts').delete().eq('id',b.dataset.x);renderH()}})}
 // admin: nuovo utente
 (function(){const b=document.createElement('button');b.className='g';b.textContent='+ utente';b.onclick=async()=>{const n=prompt('Nome nuovo utente');if(n){await sb.from('users').insert({name:n});alert('Aggiunto: ricarica la pagina')}};$('hd').insertBefore(b,$('out'));
  new MutationObserver(()=>{b.style.display=me&&me.role=='admin'?'':'none'}).observe($('who'),{childList:true,characterData:true,subtree:true})})();
