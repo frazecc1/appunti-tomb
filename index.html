@@ -18,7 +18,13 @@ body.lg{background:url(sfondo.jpg) center/cover fixed #10170f}
 #login button{display:block;width:100%;margin:8px 0;padding:14px;font-size:18px}
 h1{color:var(--gold);font-weight:normal}
 .view{flex:1;overflow:auto;position:relative}
-#wrap{position:relative;width:100%}
+#mapv{overflow:hidden}
+.side{flex:none;padding:8px;display:flex;flex-direction:column;gap:8px;background:var(--pn)}
+#sl{width:60px}#sl button{height:44px;font-size:20px;padding:0}
+#sr{width:190px;overflow:auto}
+#stage{flex:1;min-width:0;overflow:auto;display:flex;padding:6px}
+#wrap{flex:none;margin:auto;position:relative}
+@media(max-width:700px){#sr{display:none}}
 #wrap img{width:100%;display:block;user-select:none;-webkit-user-drag:none}
 #wrap svg{position:absolute;inset:0;width:100%;height:100%}
 .tools{position:fixed;right:10px;bottom:10px;display:flex;flex-direction:column;gap:6px;z-index:5}
@@ -35,9 +41,10 @@ a{color:var(--gold)}
 </style></head><body class="lg">
 <div id="login"><h1>Chi sei?</h1><div id="ulist"></div><div id="err"></div></div>
 <header id="hd" style="display:none"><b id="who"></b><button class="g" id="tM">Mappa</button><button class="g" id="tN">Musica</button><button class="g" id="out">Esci</button></header>
-<div id="cal"><label>Raggio <input id="cR" type="range" min="6" max="16" step="0.05"></label><label>X <input id="cX" type="range" min="-30" max="40" step="0.25"></label><label>Y <input id="cY" type="range" min="-30" max="40" step="0.25"></label><button id="cS">Salva</button></div>
-<div class="view" id="mapv" style="display:none"><div id="wrap"><img id="map" src="map.jpg" alt="Mappa di Chult"><svg id="ov" viewBox="0 0 946 1283"></svg></div>
-<div class="tools"><button id="zi">+</button><button id="zo">−</button><button id="gr" class="g">#</button></div></div>
+<div id="cal"><label>Raggio <input id="cR" type="range" min="6" max="16" step="0.05"></label><label>X <input id="cX" type="range" min="-30" max="40" step="0.25"></label><label>Y <input id="cY" type="range" min="-30" max="40" step="0.25"></label><label>Colore <input id="cC" type="color" value="#ffffff"></label><span id="sw" style="display:flex;gap:4px"></span><label>Spessore <input id="cW" type="range" min=".2" max="2.5" step=".1" value=".6"></label><button id="cS">Salva</button></div>
+<div class="view" id="mapv" style="display:none"><div class="side" id="sl"><button id="zi">+</button><button id="zo">−</button><button id="gr" class="g">#</button></div>
+<div id="stage"><div id="wrap"><img id="map" src="map.jpg" alt="Mappa di Chult"><svg id="ov" viewBox="0 0 946 1283"></svg></div></div>
+<div class="side" id="sr"><div id="pv"><small>Tocca un esagono</small></div></div></div>
 <div class="view" id="music">
 <div class="row"><button id="ytOn">Attiva audio</button><span id="np">Nessun brano</span><button class="g" id="pp">⏯</button></div>
 <div id="yt"></div>
@@ -48,7 +55,7 @@ a{color:var(--gold)}
 <script>
 const sb=supabase.createClient('https://fxafmzhjwjoxfqjshhay.supabase.co','eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImZ4YWZtemhqd2pveGZxanNoaGF5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY2MDIzNDYsImV4cCI6MjExMjE3ODM0Nn0.4tABSm91u6rHUIazqOlHYnPAabOfco9fDTWEmFkzOyk');
 const $=i=>document.getElementById(i);const W=946,H=1283;
-let me,users=[],hexes={},sec={},files=[],pls=[],trs=[],pst={},yt,grid={R:10.5,ox:14,oy:10,on:false},zoom=1,cur;
+let me,users=[],hexes={},sec={},files=[],pls=[],trs=[],pst={},yt,grid={R:10.5,ox:14,oy:10,on:false,col:'#ffffff',w:.6},zoom=1,cur,sel;
 const lab=u=>u.role=='master'?u.name+' - master':u.name;
 const ICONS=['','⚔️','💀','🏕️','🏛️','🐉','🦖','💰','❓','⚠️','🌋','🌴','🏴‍☠️','🗝️'];
 async function init(){
@@ -67,34 +74,50 @@ async function start(u){
  sb.channel('rt').on('postgres_changes',{event:'*',schema:'public'},p=>{
   if(p.table=='player'){pst=p.new;applyP()}else if(p.table=='playlists'||p.table=='tracks')loadMusic();else load()}).subscribe();
 }
-function show(t){$('mapv').style.display=t=='M'?'block':'none';$('music').style.display=t=='N'?'block':'none';$('cal').style.display=t=='M'&&me.role=='admin'?'flex':'none'}
+function show(t){$('mapv').style.display=t=='M'?'flex':'none';if(t=='M')fit();$('music').style.display=t=='N'?'block':'none';$('cal').style.display=t=='M'&&me.role=='admin'?'flex':'none'}
 $('tM').onclick=()=>show('M');$('tN').onclick=()=>show('N');$('out').onclick=()=>{localStorage.removeItem('me');location.reload()};
 async function load(){
  const[h,s,f,g]=await Promise.all([sb.from('hexes').select('*'),sb.from('secrets').select('*').eq('owner',me.name),sb.from('files').select('*').or(`private.eq.false,owner.eq."${me.name}"`),sb.from('settings').select('*').eq('k','grid')]);
  hexes={};(h.data||[]).forEach(x=>hexes[x.id]=x);sec={};(s.data||[]).forEach(x=>sec[x.hex]=x);files=f.data||[];
  if(g.data&&g.data[0])Object.assign(grid,g.data[0].v,{on:grid.on});
- ['R','X','Y'].forEach((k,i)=>$('c'+k).value=[grid.R,grid.ox,grid.oy][i]);draw();
+ ['R','X','Y'].forEach((k,i)=>$('c'+k).value=[grid.R,grid.ox,grid.oy][i]);draw();pv();
 }
 const cen=(c,r)=>{const w=Math.sqrt(3)*grid.R;return[grid.ox+c*w+(r&1)*w/2,grid.oy+r*1.5*grid.R]};
 const poly=(x,y,R)=>Array.from({length:6},(_,i)=>{const a=Math.PI/180*(60*i-30);return(x+R*Math.cos(a)).toFixed(1)+','+(y+R*Math.sin(a)).toFixed(1)}).join(' ');
 function draw(){
  let s='';const R=grid.R;
- if(grid.on){let d='';for(let r=0;r<H/(1.5*R);r++)for(let c=0;c<W/(Math.sqrt(3)*R);c++){const[x,y]=cen(c,r);d+='M'+poly(x,y,R).replace(/ /g,'L')+'Z'}s+=`<path d="${d}" fill="none" stroke="#fff" stroke-width=".4" opacity=".7"/>`}
+ if(grid.on){let d='';for(let r=0;r<H/(1.5*R);r++)for(let c=0;c<W/(Math.sqrt(3)*R);c++){const[x,y]=cen(c,r);d+='M'+poly(x,y,R).replace(/ /g,'L')+'Z'}s+=`<path d="${d}" fill="none" stroke="${grid.col}" stroke-width="${grid.w}"/>`}
  const ids=new Set([...Object.keys(hexes).filter(k=>hexes[k].pub||hexes[k].icon),...Object.keys(sec).filter(k=>sec[k].body),...files.map(f=>f.hex)]);
  ids.forEach(id=>{const[c,r]=id.split('-').map(Number);const[x,y]=cen(c,r);const ic=hexes[id]&&hexes[id].icon;
   s+=`<polygon points="${poly(x,y,R)}" fill="#c9a24b" fill-opacity=".35" stroke="#c9a24b" stroke-width="1"/>`;
   if(ic)s+=`<text x="${x}" y="${y+R*.4}" font-size="${R*1.2}" text-anchor="middle">${ic}</text>`});
+ if(sel){const[c,r]=sel.split('-').map(Number),[x,y]=cen(c,r);s+=`<polygon points="${poly(x,y,R)}" fill="none" stroke="#ff4d4d" stroke-width="1.6"/>`}
+ s+='<polygon id="hv" fill="#ffe08a" fill-opacity=".55" stroke="#fff" stroke-width="1.2" style="display:none;pointer-events:none"/>';
  $('ov').innerHTML=s;
 }
 ['R','X','Y'].forEach(k=>$('c'+k).oninput=()=>{grid.R=+$('cR').value;grid.ox=+$('cX').value;grid.oy=+$('cY').value;grid.on=true;draw()});
 $('cS').onclick=async()=>{await sb.from('settings').upsert({k:'grid',v:{R:grid.R,ox:grid.ox,oy:grid.oy}});alert('Griglia salvata per tutti')};
 $('gr').onclick=()=>{grid.on=!grid.on;draw()};
-const sz=z=>{zoom=Math.max(1,Math.min(5,zoom+z));$('wrap').style.width=zoom*100+'%'};$('zi').onclick=()=>sz(.5);$('zo').onclick=()=>sz(-.5);
-$('ov').onclick=e=>{
+const fit=()=>{const s=$('stage');if(!s.clientWidth)return;$('wrap').style.width=Math.min(s.clientWidth-12,(s.clientHeight-12)*W/H)*zoom+'px'};
+const sz=z=>{zoom=Math.max(1,Math.min(5,zoom+z));fit()};addEventListener('resize',fit);
+$('map').onload=fit;
+$('cC').oninput=()=>{grid.col=$('cC').value;grid.on=true;draw()};
+$('cW').oninput=()=>{grid.w=+$('cW').value;grid.on=true;draw()};
+['#ffffff','#000000','#ff2a2a','#ffe600','#00e5ff','#ff3df2','#3dff6a'].forEach(c=>{const b=document.createElement('button');b.style.cssText='width:30px;height:30px;padding:0;background:'+c+';border:2px solid #888';b.onclick=()=>{$('cC').value=c;$('cC').oninput()};$('sw').append(b)});$('zi').onclick=()=>sz(.5);$('zo').onclick=()=>sz(-.5);
+const hexAt=e=>{
  const b=$('ov').getBoundingClientRect(),px=(e.clientX-b.left)/b.width*W,py=(e.clientY-b.top)/b.height*H;
  const r0=Math.round((py-grid.oy)/(1.5*grid.R));let best,bd=1e9;
  for(let r=r0-1;r<=r0+1;r++)for(let c=Math.floor((px-grid.ox)/(Math.sqrt(3)*grid.R))-1;c<=Math.floor((px-grid.ox)/(Math.sqrt(3)*grid.R))+2;c++){const[x,y]=cen(c,r),d=(x-px)**2+(y-py)**2;if(d<bd){bd=d;best=c+'-'+r}}
- openHex(best)};
+ return best};
+const hl=id=>{const h=$('hv');if(!h)return;if(!id){h.style.display='none';return}const[c,r]=id.split('-').map(Number),[x,y]=cen(c,r);h.setAttribute('points',poly(x,y,grid.R));h.style.display=''};
+const ov=$('ov');
+ov.onpointermove=e=>hl(hexAt(e));ov.onpointerdown=e=>hl(hexAt(e));
+ov.onpointerleave=ov.onpointercancel=()=>hl();
+ov.onpointerup=e=>{if(e.pointerType!='mouse')hl()};
+ov.onclick=e=>{const id=hexAt(e);if(innerWidth<=700)openHex(id);else{sel=id;draw();pv()}};
+function pv(){const id=sel,h=hexes[id]||{},s=sec[id]?sec[id].body:'';
+ $('pv').innerHTML=id?`<div style="font-size:34px">${h.icon||'⬡'}</div><b>Esagono ${id}</b><p style="font-size:14px;white-space:pre-wrap">${esc((h.pub||'Nessuna nota').slice(0,220))}</p>${s?'<small>🔒 hai una nota privata</small>':''}<div class="row"><button id="po">Apri / modifica</button></div>`:'<small>Tocca un esagono</small>';
+ if(id)$('po').onclick=()=>openHex(id)}
 function openHex(id){
  cur=id;const h=hexes[id]||{pub:'',icon:''},s=sec[id]?sec[id].body:'';let ic=h.icon;const sh=$('sheet');
  sh.style.display='block';
