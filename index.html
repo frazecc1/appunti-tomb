@@ -422,4 +422,42 @@ if(fail(await sb.storage.from('files').upload(p,f))){$('sfu').textContent='Caric
 fail(await sb.from('sheets').insert({owner:me.name,name:f.name,path:p}));renderS()};
 sc.querySelectorAll('[data-d]').forEach(b=>b.onclick=async()=>{const f=D.find(x=>x.id==b.dataset.d);if(!confirm('Eliminare questa scheda?'))return;await sb.storage.from('files').remove([f.path]);if(await chk(sb.from('sheets').delete().eq('id',f.id)))renderS()})}
 // ---- FINE NOVITÀ ----
+// ---- NOVITÀ 2: incolla SOTTO "// ---- FINE NOVITÀ ----" e SOPRA "init();" ----
+
+// ---- Playlist: gestione (rinomina/privata/elimina) disponibile su tutte quelle che vedi ----
+const _rm2=renderM;renderM=function(){const P=pls.find(x=>x.id==bp),o=P&&P.owner;if(P)P.owner=me.name;try{_rm2()}finally{if(P)P.owner=o}};
+
+// ---- Appunti privati / pubblici con ricerca ----
+const pubv=mkV('notespub');$('notes').after(pubv);
+$('tA').textContent='Appunti privati';$('tA').after(mkB('tP','Appunti pubblici','P'));
+const _sh2=show;show=function(t){_sh2(t);pubv.style.display=t=='P'?'block':'none';if(t=='P')renderN(true)};
+renderA=()=>renderN(false);
+const nq={};
+async function renderN(pub){
+const c=pub?pubv:nv,M=me.role!='player',F=!pub&&M;
+let q=sb.from('notes').select('*').order('created_at');if(!pub&&!M)q=q.eq('owner',me.name);
+const r=await q;if(r.error){c.innerHTML='<p>Errore: '+esc(r.error.message)+'<br>Esegui lo script SQL su Supabase.</p>';return}
+const R=(r.data||[]).filter(x=>!!x.pub==pub);
+c.innerHTML=`<div style="max-width:1100px;margin:0 auto"><div class="row">${ttl(pub?'Appunti pubblici':'Appunti privati')}${F?`<select class="nf"><option value="">Tutti i giocatori</option>${[...new Set(R.map(x=>x.owner))].map(o=>`<option value="${ea(o)}" ${o==nf?'selected':''}>${esc(nick(o))}</option>`).join('')}</select>`:''}<input class="ns" placeholder="🔍 Cerca negli appunti…" style="flex:1;min-width:160px"><button class="g nre" title="Aggiorna">⟳</button><button class="nadd">+ Nuova riga</button></div><small class="nc"></small><div class="nh"><b>Data (in gioco)</b><b>Appunto</b><b>Note (sessione…)</b><span></span></div>${R.filter(x=>!F||!nf||x.owner==nf).map(x=>{const e=x.owner==me.name||M,d=e?'':' disabled';return`<div class="nr" data-id="${x.id}" data-o="${ea(nick(x.owner))}">${F||pub?`<small class="ow">${esc(nick(x.owner))}</small>`:''}<input data-f="gdate" value="${ea(x.gdate)}" placeholder="es. 3 Flamerule, anno 1489"${d}><textarea data-f="body" placeholder="Cosa è successo…"${d}>${esc(x.body)}</textarea><input data-f="note" value="${ea(x.note)}" placeholder="Sessione 5…"${d}>${e?'<button class="g" data-del title="Elimina riga">✕</button>':'<span></span>'}</div>`}).join('')||'<small>Nessuna riga: premi "+ Nuova riga"</small>'}</div>`;
+const $c=s=>c.querySelector(s);
+if($c('.nf'))$c('.nf').onchange=()=>{nf=$c('.nf').value;renderN(pub)};
+$c('.nre').onclick=()=>renderN(pub);
+$c('.nadd').onclick=async()=>{if(fail(await sb.from('notes').insert({owner:me.name,gdate:'',body:'',note:'',pub})))return;nq[pub]='';renderN(pub)};
+const fit=t=>{t.style.height='auto';t.style.height=Math.max(90,t.scrollHeight)+'px'};
+c.querySelectorAll('textarea').forEach(t=>{fit(t);t.oninput=()=>fit(t)});
+const s=$c('.ns'),ap=()=>{nq[pub]=s.value;const w=s.value.toLowerCase().split(/\s+/).filter(Boolean);let n=0;c.querySelectorAll('.nr').forEach(x=>{const t=([...x.querySelectorAll('[data-f]')].map(i=>i.value).join(' ')+' '+x.dataset.o).toLowerCase(),ok=w.every(k=>t.includes(k));x.style.display=ok?'':'none';n+=ok?1:0});$c('.nc').textContent=w.length?n+' risultati':''};
+s.value=nq[pub]||'';s.oninput=ap;ap();
+c.querySelectorAll('[data-f]').forEach(e=>e.onchange=async()=>{await chk(sb.from('notes').update({[e.dataset.f]:e.value}).eq('id',e.closest('.nr').dataset.id))});
+c.querySelectorAll('[data-del]').forEach(b=>b.onclick=async()=>{if(confirm('Eliminare questa riga?')&&await chk(sb.from('notes').delete().eq('id',b.closest('.nr').dataset.id)))renderN(pub)})}
+
+// ---- Home: elenco PG a sinistra della mappa ----
+document.head.insertAdjacentHTML('beforeend',`<style>#sl{width:170px}#zr{display:flex;gap:6px}#zr button{flex:1}#pgl{display:flex;flex-direction:column;gap:6px;overflow:auto;flex:1;min-height:0}.pg{display:flex;align-items:center;gap:8px;padding:6px;border-radius:8px;border:1px solid #3a4a35;font-size:14px}.pg.ln{cursor:pointer;border-color:var(--gold)}.pg img,.pg i{width:34px;height:34px;border-radius:50%;object-fit:cover;flex:none;background:#3a4a35;display:flex;align-items:center;justify-content:center;font-style:normal;font-weight:bold}.pg span{min-width:0;overflow:hidden;text-overflow:ellipsis}body.light .pg{border-color:#bfb594}@media(max-width:700px){#sl{width:64px}#zr{flex-direction:column}.pg span{display:none}.pg{padding:4px;justify-content:center}}</style>`);
+const zr=document.createElement('div');zr.id='zr';zr.append($('zi'),$('zo'));$('sl').prepend(zr);
+const pgl=document.createElement('div');pgl.id='pgl';$('sl').append(pgl);
+let sT=null;
+function renderPG(){if(!me)return;pgl.innerHTML=users.filter(u=>u.role=='player').map(u=>{const ok=me.role!='player'||u.name==me.name;return`<div class="pg ${ok?'ln':''}" data-n="${ea(u.name)}" title="${ok?'Apri la scheda PG':ea(u.nick||u.name)}">${u.avatar?`<img src="${U(u.avatar)}">`:`<i>${esc(((u.nick||u.name)[0]||'?').toUpperCase())}</i>`}<span>${esc(u.nick||u.name)}</span></div>`}).join('');
+pgl.querySelectorAll('.ln').forEach(e=>e.onclick=()=>{sT=e.dataset.n;show('S')})}
+const _ap2=applyProfile;applyProfile=function(){_ap2();renderPG()};
+const _rs=renderS;renderS=async function(){await _rs();if(!sT)return;const n=sT;sT=null;const h=[...sc.querySelectorAll('h3')].find(x=>x.textContent.trim()==nick(n));if(h){h.scrollIntoView({block:'start'});h.style.color='var(--gold)'}};
+// ---- FINE NOVITÀ 2 ----
 </script></body></html>
