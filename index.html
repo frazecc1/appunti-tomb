@@ -3,6 +3,8 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Appunti · Tomb of Annihilation</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js"></script>
 <style>
 :root{--bg:#10170f;--pn:#1a2418;--ink:#e8dcc0;--gold:#c9a24b;--red:#9b3b2e;--mut:#8a9680}
 *{box-sizing:border-box}html,body{height:100%;margin:0}
@@ -21,7 +23,7 @@ h1{color:var(--gold);font-weight:normal}
 #mapv{overflow:hidden}
 .side{flex:none;padding:8px;display:flex;flex-direction:column;gap:8px;background:var(--pn)}
 #sl{width:60px}#sl button{height:44px;font-size:20px;padding:0}
-#sr{width:190px;overflow:auto}
+#sr{width:260px;overflow:auto}
 #stage{flex:1;min-width:0;overflow:auto;display:flex;padding:6px}
 #wrap{flex:none;margin:auto;position:relative}
 @media(max-width:700px){#sr{display:none}}
@@ -89,10 +91,10 @@ const poly=(x,y,R)=>Array.from({length:6},(_,i)=>{const a=Math.PI/180*(60*i);ret
 function draw(){
  let s='';const R=grid.R;
  if(grid.on){let d='';for(let r=0;r<H/(S3*R)+1;r++)for(let c=0;c<W/(1.5*R)+1;c++){const[x,y]=cen(c,r);d+='M'+poly(x,y,R).replace(/ /g,'L')+'Z'}s+=`<path d="${d}" fill="none" stroke="${grid.col}" stroke-width="${grid.w}"/>`}
- const ids=new Set([...Object.keys(hexes).filter(k=>hexes[k].pub||hexes[k].icon),...Object.keys(sec).filter(k=>sec[k].body),...files.map(f=>f.hex)]);
+ const ids=new Set([...Object.keys(hexes).filter(k=>hexes[k].pub||hexes[k].icon||hexes[k].thumb),...Object.keys(sec).filter(k=>sec[k].body),...files.map(f=>f.hex)]);
  ids.forEach(id=>{const[c,r]=id.split('-').map(Number);const[x,y]=cen(c,r);const ic=hexes[id]&&hexes[id].icon;
   s+=`<polygon points="${poly(x,y,R)}" fill="#c9a24b" fill-opacity=".35" stroke="#c9a24b" stroke-width="1"/>`;
-  if(ic)s+=`<text x="${x}" y="${y+R*.4}" font-size="${R*1.2}" text-anchor="middle">${ic}</text>`});
+  const th=hexes[id]&&hexes[id].thumb,kk='k'+id.replace('-','_');if(th)s+=`<clipPath id="${kk}"><circle cx="${x}" cy="${y}" r="${R*.85}"/></clipPath><image href="${U(th)}" x="${x-R}" y="${y-R}" width="${2*R}" height="${2*R}" preserveAspectRatio="xMidYMid slice" clip-path="url(#${kk})"/>`;else if(ic)s+=`<text x="${x}" y="${y+R*.4}" font-size="${R*1.2}" text-anchor="middle">${ic}</text>`});
  if(sel){const[c,r]=sel.split('-').map(Number),[x,y]=cen(c,r);s+=`<polygon points="${poly(x,y,R)}" fill="none" stroke="#ff4d4d" stroke-width="1.6"/>`}
  s+='<polygon id="hv" fill="#ffe08a" fill-opacity=".55" stroke="#fff" stroke-width="1.2" style="display:none;pointer-events:none"/>';
  $('ov').innerHTML=s;
@@ -119,35 +121,50 @@ ov.onpointerleave=ov.onpointercancel=()=>hl();
 ov.onpointerup=e=>{if(e.pointerType!='mouse')hl()};
 ov.onclick=e=>{const id=hexAt(e);if(innerWidth<=700)openHex(id);else{sel=id;draw();pv()}};
 function pv(){const id=sel,h=hexes[id]||{},s=sec[id]?sec[id].body:'';
- $('pv').innerHTML=id?`<div style="font-size:34px">${h.icon||'⬡'}</div><b>Esagono ${id}</b><p style="font-size:14px;white-space:pre-wrap">${esc((h.pub||'Nessuna nota').slice(0,220))}</p>${s?'<small>🔒 hai una nota privata</small>':''}<div class="row"><button id="po">Apri / modifica</button></div>`:'<small>Tocca un esagono</small>';
+ $('pv').innerHTML=id?`<div style="font-size:34px">${h.thumb?`<img src="${U(h.thumb)}" style="height:56px;border-radius:50%">`:h.icon||'⬡'}</div><b>Esagono ${id}</b><p style="font-size:14px;white-space:pre-wrap">${esc(h.pub||'Nessuna nota')}</p>${files.filter(f=>f.hex==id&&!f.private).map(f=>isI(f)?`<a target="_blank" href="${U(f.path)}"><img src="${U(f.path)}" style="width:100%;border-radius:6px;margin:4px 0"></a>`:`<div><a target="_blank" href="${U(f.path)}">📎 ${esc(f.name)}</a></div>`).join('')}${s?'<small>🔒 hai una nota privata</small>':''}<div class="row"><button id="po">Apri / modifica</button></div>`:'<small>Tocca un esagono</small>';
  if(id)$('po').onclick=()=>openHex(id)}
 function openHex(id){
  cur=id;const h=hexes[id]||{pub:'',icon:''},s=sec[id]?sec[id].body:'';let ic=h.icon;const sh=$('sheet');
  sh.style.display='block';
  sh.innerHTML=`<div class="row"><b style="flex:1;font-size:18px">Esagono ${id}</b><button id="sv">Salva</button><button class="g" id="cl">Chiudi</button></div>
- <div class="ic">${ICONS.map(i=>`<span class="${i==ic?'on':''}" data-i="${i}">${i||'∅'}</span>`).join('')}</div>
+ ${h.thumb?`<div class="row"><img src="${U(h.thumb)}" style="height:44px;border-radius:50%"><button class="g" id="rt">Togli foto icona</button></div>`:''}<div class="ic">${ICONS.map(i=>`<span class="${i==ic?'on':''}" data-i="${i}">${i||'∅'}</span>`).join('')}</div>
  <h3>Note di tutti</h3><textarea id="pub">${esc(h.pub)}</textarea>
  <h3>Solo per me (${esc(me.name)})</h3><textarea id="prv">${esc(s)}</textarea>
  <h3>Allegati</h3><div id="fl"></div>
  <div class="row"><input type="file" id="fi" accept="*/*"><label><input type="checkbox" id="fp"> solo io</label><button id="fu">Carica</button></div>`;
  sh.querySelectorAll('.ic span').forEach(el=>el.onclick=()=>{ic=el.dataset.i;sh.querySelectorAll('.ic span').forEach(x=>x.classList.toggle('on',x==el))});
  $('cl').onclick=()=>sh.style.display='none';
- $('sv').onclick=async()=>{await sb.from('hexes').upsert({id,pub:$('pub').value,icon:ic});await sb.from('secrets').upsert({id:id+'|'+me.name,owner:me.name,hex:id,body:$('prv').value});await load();sh.style.display='none'};
+ if($('rt'))$('rt').onclick=async()=>{await sb.from('hexes').update({thumb:null}).eq('id',id);await load();openHex(id)};
+ $('sv').onclick=async()=>{const a=await sb.from('hexes').upsert({id,pub:$('pub').value,icon:ic,thumb:(hexes[id]||{}).thumb||null});const b=await sb.from('secrets').upsert({id:id+'|'+me.name,owner:me.name,hex:id,body:$('prv').value});if(a.error||b.error)return alert('Salvataggio non riuscito: '+(a.error||b.error).message);sel=id;await load();sh.style.display='none'};
  $('fu').onclick=()=>upload(id);listF(id);
 }
 const esc=t=>(t||'').replace(/&/g,'&amp;').replace(/</g,'&lt;');
-function listF(id){$('fl').innerHTML=files.filter(f=>f.hex==id).map(f=>`<div class="tr"><a target="_blank" href="${sb.storage.from('files').getPublicUrl(f.path).data.publicUrl}">${esc(f.name)}</a>${f.private?'🔒':''}${f.owner==me.name?`<button class="g" data-d="${f.id}">✕</button>`:''}</div>`).join('')||'<small>Nessun file</small>';
+function listF(id){$('fl').innerHTML=files.filter(f=>f.hex==id).map(f=>`<div class="tr" style="flex-wrap:wrap"><a target="_blank" href="${U(f.path)}">${isI(f)?`<img src="${U(f.path)}" style="max-width:100%;max-height:220px;display:block">`:esc(f.name)}</a>${f.private?'🔒':''}${isI(f)&&f.owner==me.name?`<button class="g" data-i="${f.id}">Usa come icona</button>`:''}${f.owner==me.name?`<button class="g" data-d="${f.id}">✕</button>`:''}</div>`).join('')||'<small>Nessun file</small>';
+ $('fl').querySelectorAll('[data-i]').forEach(b=>b.onclick=async()=>{const f=files.find(x=>x.id==b.dataset.i),h=hexes[id]||{};const e=await sb.from('hexes').upsert({id,pub:h.pub||'',icon:h.icon||'',thumb:f.thumb||f.path});if(e.error)return alert(e.error.message);await load();alert('Icona impostata')});
  $('fl').querySelectorAll('[data-d]').forEach(b=>b.onclick=async()=>{const f=files.find(x=>x.id==b.dataset.d);await sb.storage.from('files').remove([f.path]);await sb.from('files').delete().eq('id',f.id);await load();listF(id)})}
-async function shrink(f){
+const U=p=>sb.storage.from('files').getPublicUrl(p).data.publicUrl;const isI=f=>/\.(webp|jpe?g|png|gif)$/i.test(f.name);
+async function conv(f){
+ if(f.type.startsWith('image/'))return shrink(f);
+ const ext=(f.name.split('.').pop()||'').toLowerCase();let t;
+ try{if(['txt','md','csv','log','json','xml','html','rtf'].includes(ext)){t=await f.text();if(ext=='html')t=t.replace(/<[^>]+>/g,'')}
+ else if(ext=='docx'&&window.mammoth)t=(await mammoth.extractRawText({arrayBuffer:await f.arrayBuffer()})).value;
+ else return f;
+ if(!window.jspdf)return f;
+ const d=new jspdf.jsPDF();d.setFontSize(10);
+ const L=d.splitTextToSize(t.replace(/[‘’]/g,"'").replace(/[“”]/g,'"').replace(/[–—]/g,'-').replace(/…/g,'...').replace(/\t/g,'  ').replace(/[^\x00-\xFF\n]/g,'?'),180);
+ let y=15;L.forEach(l=>{if(y>282){d.addPage();y=15}d.text(l,15,y);y+=5});
+ return new File([d.output('blob')],f.name.replace(/\.\w+$/,'')+'.pdf',{type:'application/pdf'})}catch(e){return f}}
+async function shrink(f,m=1600){
  if(!f.type.startsWith('image/'))return f;
- const bm=await createImageBitmap(f),k=Math.min(1,1600/Math.max(bm.width,bm.height)),c=document.createElement('canvas');c.width=bm.width*k;c.height=bm.height*k;c.getContext('2d').drawImage(bm,0,0,c.width,c.height);
+ const bm=await createImageBitmap(f),k=Math.min(1,m/Math.max(bm.width,bm.height)),c=document.createElement('canvas');c.width=bm.width*k;c.height=bm.height*k;c.getContext('2d').drawImage(bm,0,0,c.width,c.height);
  const b=await new Promise(r=>c.toBlob(r,'image/webp',.8));return new File([b],f.name.replace(/\.\w+$/,'')+'.webp',{type:'image/webp'})}
 async function upload(id){
  let f=$('fi').files[0];if(!f)return;if(f.size>25e6)return alert('File troppo grande (max 25 MB)');
- $('fu').textContent='...';f=await shrink(f);if(f.size>10e6){$('fu').textContent='Carica';return alert('Dopo la compressione supera 10 MB')}
+ $('fu').textContent='...';f=await conv(f);if(f.size>10e6){$('fu').textContent='Carica';return alert('Dopo la compressione supera 10 MB')}
  const path=id+'/'+Date.now()+'_'+f.name.replace(/[^\w.-]/g,'_');
  const u=await sb.storage.from('files').upload(path,f);if(u.error){$('fu').textContent='Carica';return alert(u.error.message)}
- await sb.from('files').insert({hex:id,owner:me.name,private:$('fp').checked,name:f.name,path});await load();$('fu').textContent='Carica';listF(id)}
+ let th=null;if(f.type.startsWith('image/')){const t=await shrink(f,160);th=path+'.t.webp';await sb.storage.from('files').upload(th,t)}
+ const ins=await sb.from('files').insert({hex:id,owner:me.name,private:$('fp').checked,name:f.name,path,thumb:th});if(ins.error)alert(ins.error.message);await load();$('fu').textContent='Carica';listF(id)}
 // ---- Musica ----
 const vid=u=>(u.match(/(?:v=|youtu\.be\/|embed\/|shorts\/)([\w-]{11})/)||[])[1];
 async function loadMusic(){
