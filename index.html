@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="it"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Appunti · Tomb of Annihilation</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<style>
+:root{--bg:#10170f;--pn:#1a2418;--ink:#e8dcc0;--gold:#c9a24b;--red:#9b3b2e;--mut:#8a9680}
+*{box-sizing:border-box}html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.4 Georgia,serif;display:flex;flex-direction:column}
+button,input,textarea,select{font:inherit;color:var(--ink);background:#0b110a;border:1px solid #3a4a35;border-radius:6px;padding:8px 10px}
+button{background:var(--gold);color:#1a1405;border:0;font-weight:bold;cursor:pointer}
+button.g{background:#0b110a;color:var(--ink);border:1px solid #3a4a35;font-weight:normal}
+header{display:flex;gap:8px;align-items:center;padding:8px 10px;background:var(--pn);border-bottom:1px solid #3a4a35}
+header b{flex:1;font-size:15px}
+#login{padding:24px;max-width:420px;margin:auto}
+#login button{display:block;width:100%;margin:8px 0;padding:14px;font-size:18px}
+h1{color:var(--gold);font-weight:normal}
+.view{flex:1;overflow:auto;position:relative}
+#wrap{position:relative;width:100%}
+#wrap img{width:100%;display:block;user-select:none;-webkit-user-drag:none}
+#wrap svg{position:absolute;inset:0;width:100%;height:100%}
+.tools{position:fixed;right:10px;bottom:10px;display:flex;flex-direction:column;gap:6px;z-index:5}
+.tools button{width:44px;height:44px;font-size:20px}
+#sheet{position:fixed;left:0;right:0;bottom:0;max-height:78%;overflow:auto;background:var(--pn);border-top:2px solid var(--gold);padding:12px;display:none;z-index:9}
+#sheet textarea{width:100%;min-height:110px}
+#sheet h3{margin:8px 0 4px;color:var(--gold);font-weight:normal}
+.ic{display:flex;flex-wrap:wrap;gap:4px}.ic span{font-size:24px;padding:2px 6px;border-radius:6px;cursor:pointer}.ic .on{background:var(--gold)}
+.row{display:flex;gap:6px;align-items:center;margin:6px 0;flex-wrap:wrap}
+#music{padding:12px;display:none}
+.tr{display:flex;gap:6px;align-items:center;padding:8px;border-bottom:1px solid #2a3a27}.tr span{flex:1}
+a{color:var(--gold)}
+#cal{display:none;padding:8px;background:var(--pn);gap:8px;flex-wrap:wrap;align-items:center;font-size:13px}
+</style></head><body>
+<div id="login"><h1>Chi sei?</h1><div id="ulist"></div></div>
+<header id="hd" style="display:none"><b id="who"></b><button class="g" id="tM">Mappa</button><button class="g" id="tN">Musica</button><button class="g" id="out">Esci</button></header>
+<div id="cal"><label>Raggio <input id="cR" type="range" min="6" max="16" step="0.05"></label><label>X <input id="cX" type="range" min="-30" max="40" step="0.25"></label><label>Y <input id="cY" type="range" min="-30" max="40" step="0.25"></label><button id="cS">Salva</button></div>
+<div class="view" id="mapv" style="display:none"><div id="wrap"><img id="map" src="map.jpg" alt="Mappa di Chult"><svg id="ov" viewBox="0 0 946 1283"></svg></div>
+<div class="tools"><button id="zi">+</button><button id="zo">−</button><button id="gr" class="g">#</button></div></div>
+<div class="view" id="music">
+<div class="row"><button id="ytOn">Attiva audio</button><span id="np">Nessun brano</span><button class="g" id="pp">⏯</button></div>
+<div id="yt"></div>
+<div class="row"><select id="pls"></select><button class="g" id="npl">+ Playlist</button></div>
+<div class="row"><input id="tu" placeholder="Link YouTube" style="flex:2"><input id="tt" placeholder="Nome brano" style="flex:1"><button id="ta">Aggiungi</button></div>
+<div id="tl"></div></div>
+<div id="sheet"></div>
+<script>
+const sb=supabase.createClient('https://fxafmzhjwjoxfqjshhay.supabase.co','eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImZ4YWZtemhqd2pveGZxanNoaGF5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY2MDIzNDYsImV4cCI6MjExMjE3ODM0Nn0.4tABSm91u6rHUIazqOlHYnPAabOfco9fDTWEmFkzOyk');
+const $=i=>document.getElementById(i);const W=946,H=1283;
+let me,users=[],hexes={},sec={},files=[],pls=[],trs=[],pst={},yt,grid={R:10.5,ox:14,oy:10,on:false},zoom=1,cur;
+const lab=u=>u.role=='master'?u.name+' - master':u.name;
+const ICONS=['','⚔️','💀','🏕️','🏛️','🐉','🦖','💰','❓','⚠️','🌋','🌴','🏴‍☠️','🗝️'];
+async function init(){
+ const r=await sb.from('users').select('*').order('name');users=r.data||[];
+ $('ulist').innerHTML='';users.forEach(u=>{const b=document.createElement('button');b.textContent=lab(u);b.onclick=()=>{localStorage.me=u.name;start(u)};$('ulist').append(b)});
+ const s=users.find(u=>u.name==localStorage.me);if(s)start(s);
+ if(u0()){}
+}
+function u0(){return false}
+async function start(u){
+ me=u;$('login').style.display='none';$('hd').style.display='flex';$('who').textContent=lab(u);
+ $('cal').style.display='none';show('M');await load();await loadMusic();
+ sb.channel('rt').on('postgres_changes',{event:'*',schema:'public'},p=>{
+  if(p.table=='player'){pst=p.new;applyP()}else if(p.table=='playlists'||p.table=='tracks')loadMusic();else load()}).subscribe();
+}
+function show(t){$('mapv').style.display=t=='M'?'block':'none';$('music').style.display=t=='N'?'block':'none';$('cal').style.display=t=='M'&&me.role=='admin'?'flex':'none'}
+$('tM').onclick=()=>show('M');$('tN').onclick=()=>show('N');$('out').onclick=()=>{localStorage.removeItem('me');location.reload()};
+async function load(){
+ const[h,s,f,g]=await Promise.all([sb.from('hexes').select('*'),sb.from('secrets').select('*').eq('owner',me.name),sb.from('files').select('*').or(`private.eq.false,owner.eq."${me.name}"`),sb.from('settings').select('*').eq('k','grid')]);
+ hexes={};(h.data||[]).forEach(x=>hexes[x.id]=x);sec={};(s.data||[]).forEach(x=>sec[x.hex]=x);files=f.data||[];
+ if(g.data&&g.data[0])Object.assign(grid,g.data[0].v,{on:grid.on});
+ ['R','X','Y'].forEach((k,i)=>$('c'+k).value=[grid.R,grid.ox,grid.oy][i]);draw();
+}
+const cen=(c,r)=>{const w=Math.sqrt(3)*grid.R;return[grid.ox+c*w+(r&1)*w/2,grid.oy+r*1.5*grid.R]};
+const poly=(x,y,R)=>Array.from({length:6},(_,i)=>{const a=Math.PI/180*(60*i-30);return(x+R*Math.cos(a)).toFixed(1)+','+(y+R*Math.sin(a)).toFixed(1)}).join(' ');
+function draw(){
+ let s='';const R=grid.R;
+ if(grid.on){let d='';for(let r=0;r<H/(1.5*R);r++)for(let c=0;c<W/(Math.sqrt(3)*R);c++){const[x,y]=cen(c,r);d+='M'+poly(x,y,R).replace(/ /g,'L')+'Z'}s+=`<path d="${d}" fill="none" stroke="#fff" stroke-width=".4" opacity=".7"/>`}
+ const ids=new Set([...Object.keys(hexes).filter(k=>hexes[k].pub||hexes[k].icon),...Object.keys(sec).filter(k=>sec[k].body),...files.map(f=>f.hex)]);
+ ids.forEach(id=>{const[c,r]=id.split('-').map(Number);const[x,y]=cen(c,r);const ic=hexes[id]&&hexes[id].icon;
+  s+=`<polygon points="${poly(x,y,R)}" fill="#c9a24b" fill-opacity=".35" stroke="#c9a24b" stroke-width="1"/>`;
+  if(ic)s+=`<text x="${x}" y="${y+R*.4}" font-size="${R*1.2}" text-anchor="middle">${ic}</text>`});
+ $('ov').innerHTML=s;
+}
+['R','X','Y'].forEach(k=>$('c'+k).oninput=()=>{grid.R=+$('cR').value;grid.ox=+$('cX').value;grid.oy=+$('cY').value;grid.on=true;draw()});
+$('cS').onclick=async()=>{await sb.from('settings').upsert({k:'grid',v:{R:grid.R,ox:grid.ox,oy:grid.oy}});alert('Griglia salvata per tutti')};
+$('gr').onclick=()=>{grid.on=!grid.on;draw()};
+const sz=z=>{zoom=Math.max(1,Math.min(5,zoom+z));$('wrap').style.width=zoom*100+'%'};$('zi').onclick=()=>sz(.5);$('zo').onclick=()=>sz(-.5);
+$('ov').onclick=e=>{
+ const b=$('ov').getBoundingClientRect(),px=(e.clientX-b.left)/b.width*W,py=(e.clientY-b.top)/b.height*H;
+ const r0=Math.round((py-grid.oy)/(1.5*grid.R));let best,bd=1e9;
+ for(let r=r0-1;r<=r0+1;r++)for(let c=Math.floor((px-grid.ox)/(Math.sqrt(3)*grid.R))-1;c<=Math.floor((px-grid.ox)/(Math.sqrt(3)*grid.R))+2;c++){const[x,y]=cen(c,r),d=(x-px)**2+(y-py)**2;if(d<bd){bd=d;best=c+'-'+r}}
+ openHex(best)};
+function openHex(id){
+ cur=id;const h=hexes[id]||{pub:'',icon:''},s=sec[id]?sec[id].body:'';let ic=h.icon;const sh=$('sheet');
+ sh.style.display='block';
+ sh.innerHTML=`<div class="row"><b style="flex:1;font-size:18px">Esagono ${id}</b><button id="sv">Salva</button><button class="g" id="cl">Chiudi</button></div>
+ <div class="ic">${ICONS.map(i=>`<span class="${i==ic?'on':''}" data-i="${i}">${i||'∅'}</span>`).join('')}</div>
+ <h3>Note di tutti</h3><textarea id="pub">${esc(h.pub)}</textarea>
+ <h3>Solo per me (${esc(me.name)})</h3><textarea id="prv">${esc(s)}</textarea>
+ <h3>Allegati</h3><div id="fl"></div>
+ <div class="row"><input type="file" id="fi" accept="*/*"><label><input type="checkbox" id="fp"> solo io</label><button id="fu">Carica</button></div>`;
+ sh.querySelectorAll('.ic span').forEach(el=>el.onclick=()=>{ic=el.dataset.i;sh.querySelectorAll('.ic span').forEach(x=>x.classList.toggle('on',x==el))});
+ $('cl').onclick=()=>sh.style.display='none';
+ $('sv').onclick=async()=>{await sb.from('hexes').upsert({id,pub:$('pub').value,icon:ic});await sb.from('secrets').upsert({id:id+'|'+me.name,owner:me.name,hex:id,body:$('prv').value});await load();sh.style.display='none'};
+ $('fu').onclick=()=>upload(id);listF(id);
+}
+const esc=t=>(t||'').replace(/&/g,'&amp;').replace(/</g,'&lt;');
+function listF(id){$('fl').innerHTML=files.filter(f=>f.hex==id).map(f=>`<div class="tr"><a target="_blank" href="${sb.storage.from('files').getPublicUrl(f.path).data.publicUrl}">${esc(f.name)}</a>${f.private?'🔒':''}${f.owner==me.name?`<button class="g" data-d="${f.id}">✕</button>`:''}</div>`).join('')||'<small>Nessun file</small>';
+ $('fl').querySelectorAll('[data-d]').forEach(b=>b.onclick=async()=>{const f=files.find(x=>x.id==b.dataset.d);await sb.storage.from('files').remove([f.path]);await sb.from('files').delete().eq('id',f.id);await load();listF(id)})}
+async function shrink(f){
+ if(!f.type.startsWith('image/'))return f;
+ const bm=await createImageBitmap(f),k=Math.min(1,1600/Math.max(bm.width,bm.height)),c=document.createElement('canvas');c.width=bm.width*k;c.height=bm.height*k;c.getContext('2d').drawImage(bm,0,0,c.width,c.height);
+ const b=await new Promise(r=>c.toBlob(r,'image/webp',.8));return new File([b],f.name.replace(/\.\w+$/,'')+'.webp',{type:'image/webp'})}
+async function upload(id){
+ let f=$('fi').files[0];if(!f)return;if(f.size>25e6)return alert('File troppo grande (max 25 MB)');
+ $('fu').textContent='...';f=await shrink(f);if(f.size>10e6){$('fu').textContent='Carica';return alert('Dopo la compressione supera 10 MB')}
+ const path=id+'/'+Date.now()+'_'+f.name.replace(/[^\w.-]/g,'_');
+ const u=await sb.storage.from('files').upload(path,f);if(u.error){$('fu').textContent='Carica';return alert(u.error.message)}
+ await sb.from('files').insert({hex:id,owner:me.name,private:$('fp').checked,name:f.name,path});await load();$('fu').textContent='Carica';listF(id)}
+// ---- Musica ----
+const vid=u=>(u.match(/(?:v=|youtu\.be\/|embed\/|shorts\/)([\w-]{11})/)||[])[1];
+async function loadMusic(){
+ const[p,t,s]=await Promise.all([sb.from('playlists').select('*').or(`private.eq.false,owner.eq."${me.name}"`),sb.from('tracks').select('*'),sb.from('player').select('*').eq('id',1)]);
+ pls=p.data||[];trs=t.data||[];pst=(s.data||[])[0]||{};const sel=$('pls').value;
+ $('pls').innerHTML=pls.map(x=>`<option value="${x.id}">${x.private?'🔒 ':''}${esc(x.name)}</option>`).join('');if(sel)$('pls').value=sel;renderT();
+}
+$('pls').onchange=renderT;
+function renderT(){const id=$('pls').value;$('tl').innerHTML=trs.filter(t=>t.playlist==id).map(t=>`<div class="tr"><span data-p="${t.id}">▶ ${esc(t.title)}</span><button class="g" data-r="${t.id}">✎</button><button class="g" data-x="${t.id}">✕</button></div>`).join('')||'<small>Playlist vuota</small>';
+ $('tl').querySelectorAll('[data-p]').forEach(e=>e.onclick=()=>{const t=trs.find(x=>x.id==e.dataset.p);sb.from('player').update({vid:t.vid,title:t.title,playing:true,pos:0,ref:new Date().toISOString()}).eq('id',1)});
+ $('tl').querySelectorAll('[data-r]').forEach(e=>e.onclick=async()=>{const n=prompt('Nuovo nome');if(n){await sb.from('tracks').update({title:n}).eq('id',e.dataset.r);loadMusic()}});
+ $('tl').querySelectorAll('[data-x]').forEach(e=>e.onclick=async()=>{await sb.from('tracks').delete().eq('id',e.dataset.x);loadMusic()})}
+$('npl').onclick=async()=>{const n=prompt('Nome playlist');if(!n)return;await sb.from('playlists').insert({name:n,owner:me.name,private:confirm('Renderla privata (visibile solo a te)? OK = privata')});loadMusic()};
+$('ta').onclick=async()=>{const v=vid($('tu').value);if(!v||!$('pls').value)return alert('Link non valido o nessuna playlist');await sb.from('tracks').insert({playlist:$('pls').value,vid:v,title:$('tt').value||v});$('tu').value=$('tt').value='';loadMusic()};
+$('ytOn').onclick=()=>{if(yt)return;const s=document.createElement('script');s.src='https://www.youtube.com/iframe_api';document.head.append(s);window.onYouTubeIframeAPIReady=()=>{yt=new YT.Player('yt',{height:'180',width:'100%',events:{onReady:()=>{$('ytOn').style.display='none';applyP(true)}}})}};
+$('pp').onclick=()=>{if(!yt)return;const pos=yt.getCurrentTime?yt.getCurrentTime():0;sb.from('player').update(pst.playing?{playing:false,pos}:{playing:true,pos,ref:new Date().toISOString()}).eq('id',1)};
+let lastV;
+function applyP(force){
+ $('np').textContent=pst.title?(pst.playing?'▶ ':'⏸ ')+pst.title:'Nessun brano';
+ if(!yt||!yt.loadVideoById||!pst.vid)return;
+ const t=pst.pos+(pst.playing?(Date.now()-new Date(pst.ref))/1000:0);
+ if(pst.vid!=lastV||force){lastV=pst.vid;pst.playing?yt.loadVideoById(pst.vid,t):yt.cueVideoById(pst.vid,t);return}
+ if(Math.abs(yt.getCurrentTime()-t)>3)yt.seekTo(t,true);
+ pst.playing?yt.playVideo():yt.pauseVideo()}
+// admin: nuovo utente
+(function(){const b=document.createElement('button');b.className='g';b.textContent='+ utente';b.onclick=async()=>{const n=prompt('Nome nuovo utente');if(n){await sb.from('users').insert({name:n});alert('Aggiunto: ricarica la pagina')}};$('hd').insertBefore(b,$('out'));
+ new MutationObserver(()=>{b.style.display=me&&me.role=='admin'?'':'none'}).observe($('who'),{childList:true,characterData:true,subtree:true})})();
+init();
+</script></body></html>
