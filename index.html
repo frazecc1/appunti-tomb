@@ -20,6 +20,10 @@ body.lg{background:url(sfondo.jpg) center/cover fixed #10170f}
 #login button{display:block;width:100%;margin:8px 0;padding:14px;font-size:18px}
 h1{color:var(--gold);font-weight:normal}
 .view{flex:1;overflow:auto;position:relative}
+#bar{align-items:center;gap:6px;padding:6px 10px;background:#0f160e;border-bottom:1px solid #3a4a35}
+#bar button{padding:6px 10px}#np{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:14px}
+#fs{display:none;position:fixed;inset:0;z-index:99;overflow:auto;padding:64px 24px;background:#1b1408;text-align:center}
+#fs h1{font-size:34px}
 #mapv{overflow:hidden}
 .side{flex:none;padding:8px;display:flex;flex-direction:column;gap:8px;background:var(--pn)}
 #sl{width:60px}#sl button{height:44px;font-size:20px;padding:0}
@@ -42,15 +46,16 @@ a{color:var(--gold)}
 #cal{display:none;padding:8px;background:var(--pn);gap:8px;flex-wrap:wrap;align-items:center;font-size:13px}
 </style></head><body class="lg">
 <div id="login"><h1>Chi sei?</h1><div id="ulist"></div><div id="err"></div></div>
-<header id="hd" style="display:none"><b id="who"></b><button class="g" id="tM">Mappa</button><button class="g" id="tN">Musica</button><button class="g" id="tH" style="display:none">Handout</button><button class="g" id="st">⚙</button><button class="g" id="out">Esci</button></header>
+<header id="hd" style="display:none"><b id="who"></b><button class="g" id="tM">Mappa</button><button class="g" id="tN">Brani</button><button class="g" id="tH">Handout</button><button class="g" id="st">⚙</button><button class="g" id="out">Esci</button></header>
+<div id="bar" style="display:none"><button class="g" id="pv0">⏮</button><button id="pp">⏯</button><button class="g" id="nx">⏭</button><span id="np">Nessun brano</span><input id="vol" type="range" min="0" max="100" value="80" style="width:90px" title="Volume (solo su questo dispositivo)"><button id="ytOn">Attiva audio</button></div>
+<div id="yt" style="position:fixed;left:-9999px;width:200px;height:200px"></div>
+<div id="fs"></div>
 <div class="view" id="hand" style="display:none;padding:12px"></div>
 <div id="cal"><label>Raggio <input id="cR" type="range" min="6" max="16" step="0.05"><input id="nR" type="number" step="0.05" style="width:74px"></label><label>X <input id="cX" type="range" min="-30" max="40" step="0.25"><input id="nX" type="number" step="0.25" style="width:74px"></label><label>Y <input id="cY" type="range" min="-30" max="40" step="0.25"><input id="nY" type="number" step="0.25" style="width:74px"></label><label>Colore <input id="cC" type="color" value="#ffffff"></label><span id="sw" style="display:flex;gap:4px"></span><label>Spessore <input id="cW" type="range" min=".2" max="2.5" step=".1" value=".6"></label><button id="cS">Salva</button></div>
-<div class="view" id="mapv" style="display:none"><div class="side" id="sl"><button id="zi">+</button><button id="zo">−</button><button id="gr" class="g">#</button></div>
+<div class="view" id="mapv" style="display:none"><div class="side" id="sl"><button id="zi">+</button><button id="zo">−</button></div>
 <div id="stage"><div id="wrap"><img id="map" src="map.jpg" alt="Mappa di Chult"><svg id="ov" viewBox="0 0 946 1283"></svg></div></div>
 <div class="side" id="sr"><div id="pv"><small>Tocca un esagono</small></div></div></div>
 <div class="view" id="music">
-<div class="row"><button id="ytOn">Attiva audio</button><span id="np">Nessun brano</span><button class="g" id="pp">⏯</button></div>
-<div id="yt"></div>
 <div class="row"><select id="pls"></select><button class="g" id="npl">+ Playlist</button></div>
 <div class="row"><input id="tu" placeholder="Link YouTube" style="flex:2"><input id="tt" placeholder="Nome brano" style="flex:1"><button id="ta">Aggiungi</button></div>
 <div id="tl"></div></div>
@@ -72,10 +77,10 @@ async function init(){
 }
 function u0(){return false}
 async function start(u){
- me=u;document.body.classList.remove('lg');$('tH').style.display=u.role=='admin'||u.role=='master'?'':'none';$('login').style.display='none';$('hd').style.display='flex';$('who').textContent=lab(u);
+ me=u;document.body.classList.remove('lg');$('bar').style.display='flex';$('login').style.display='none';$('hd').style.display='flex';$('who').textContent=lab(u);
  $('cal').style.display='none';show('M');await load();await loadMusic();
  sb.channel('rt').on('postgres_changes',{event:'*',schema:'public'},p=>{
-  if(p.table=='player'){pst=p.new;applyP()}else if(p.table=='playlists'||p.table=='tracks')loadMusic();else load()}).subscribe();
+  if(p.table=='settings'&&p.new&&p.new.k=='flash')showFlash(p.new.v);else if(p.table=='handouts'){if($('hand').style.display=='block')renderH()}else if(p.table=='player'){pst=p.new;applyP()}else if(p.table=='playlists'||p.table=='tracks')loadMusic();else load()}).subscribe();
 }
 function show(t){$('mapv').style.display=t=='M'?'flex':'none';if(t=='M')fit();$('music').style.display=t=='N'?'block':'none';$('hand').style.display=t=='H'?'block':'none';if(t=='H')renderH();$('cal').style.display=t=='M'&&me.role=='admin'?'flex':'none'}
 $('tM').onclick=()=>show('M');$('tN').onclick=()=>show('N');$('out').onclick=()=>{localStorage.removeItem('me');location.reload()};
@@ -101,7 +106,7 @@ function draw(){
 }
 ['R','X','Y'].forEach(k=>['c','n'].forEach(p=>$(p+k).oninput=e=>{$('c'+k).value=$('n'+k).value=e.target.value;grid.R=+$('nR').value||grid.R;grid.ox=+$('nX').value;grid.oy=+$('nY').value;grid.on=true;draw()}));
 $('cS').onclick=async()=>{await sb.from('settings').upsert({k:'grid',v:{R:grid.R,ox:grid.ox,oy:grid.oy}});alert('Griglia salvata per tutti')};
-$('gr').onclick=()=>{grid.on=!grid.on;draw()};
+
 const fit=()=>{const s=$('stage');if(!s.clientWidth)return;$('wrap').style.width=Math.min(s.clientWidth-12,(s.clientHeight-12)*W/H)*zoom+'px'};
 const sz=z=>{zoom=Math.max(1,Math.min(5,zoom+z));fit()};addEventListener('resize',fit);
 $('map').onload=fit;
@@ -139,9 +144,10 @@ function openHex(id){
  $('fu').onclick=()=>upload(id);listF(id);
 }
 const esc=t=>(t||'').replace(/&/g,'&amp;').replace(/</g,'&lt;');
-function listF(id){$('fl').innerHTML=files.filter(f=>f.hex==id).map(f=>`<div class="tr" style="flex-wrap:wrap"><a target="_blank" href="${U(f.path)}">${isI(f)?`<img src="${U(f.path)}" style="max-width:100%;max-height:220px;display:block">`:esc(f.name)}</a>${f.private?'🔒':''}${isI(f)&&f.owner==me.name?`<button class="g" data-i="${f.id}">Usa come icona</button>`:''}${f.owner==me.name?`<button class="g" data-d="${f.id}">✕</button>`:''}</div>`).join('')||'<small>Nessun file</small>';
+function listF(id){$('fl').innerHTML=files.filter(f=>f.hex==id).map(f=>`<div class="tr" style="flex-wrap:wrap"><a target="_blank" href="${U(f.path)}">${isI(f)?`<img src="${U(f.path)}" style="max-width:100%;max-height:220px;display:block">`:esc(f.name)}</a>${f.private?'🔒':''}${isI(f)&&f.owner==me.name?`<button class="g" data-i="${f.id}">Usa come icona</button>`:''}${f.owner==me.name||me.role!='player'?`<button class="g" data-d="${f.id}">Elimina</button>`:''}${f.owner==me.name?`<button class="g" data-v="${f.id}">${f.private?'Rendi pubblico':'Rendi privato'}</button>`:''}</div>`).join('')||'<small>Nessun file</small>';
  $('fl').querySelectorAll('[data-i]').forEach(b=>b.onclick=async()=>{const f=files.find(x=>x.id==b.dataset.i),h=hexes[id]||{};const e=await sb.from('hexes').upsert({id,pub:h.pub||'',icon:h.icon||'',thumb:f.thumb||f.path});if(e.error)return alert(e.error.message);await load();alert('Icona impostata')});
- $('fl').querySelectorAll('[data-d]').forEach(b=>b.onclick=async()=>{const f=files.find(x=>x.id==b.dataset.d);await sb.storage.from('files').remove([f.path]);await sb.from('files').delete().eq('id',f.id);await load();listF(id)})}
+ $('fl').querySelectorAll('[data-d]').forEach(b=>b.onclick=async()=>{const f=files.find(x=>x.id==b.dataset.d);if(!confirm('Eliminare questo file?'))return;await sb.storage.from('files').remove([f.path,f.thumb].filter(Boolean));const e=await sb.from('files').delete().eq('id',f.id);if(e.error)return alert(e.error.message);const h=hexes[id];if(h&&(h.thumb==f.path||h.thumb==f.thumb))await sb.from('hexes').update({thumb:null}).eq('id',id);await load();listF(id)});
+ $('fl').querySelectorAll('[data-v]').forEach(b=>b.onclick=async()=>{const f=files.find(x=>x.id==b.dataset.v);await sb.from('files').update({private:!f.private}).eq('id',f.id);await load();listF(id)})}
 const U=p=>sb.storage.from('files').getPublicUrl(p).data.publicUrl;const isI=f=>/\.(webp|jpe?g|png|gif)$/i.test(f.name);
 async function conv(f){
  if(f.type.startsWith('image/'))return shrink(f);
@@ -168,7 +174,7 @@ async function upload(id){
 // ---- Musica ----
 const vid=u=>(u.match(/(?:v=|youtu\.be\/|embed\/|shorts\/)([\w-]{11})/)||[])[1];
 async function loadMusic(){
- const[p,t,s]=await Promise.all([sb.from('playlists').select('*').or(`private.eq.false,owner.eq."${me.name}"`),sb.from('tracks').select('*'),sb.from('player').select('*').eq('id',1)]);
+ const[p,t,s]=await Promise.all([sb.from('playlists').select('*').or(`private.eq.false,owner.eq."${me.name}"`),sb.from('tracks').select('*').order('created_at'),sb.from('player').select('*').eq('id',1)]);
  pls=p.data||[];trs=t.data||[];pst=(s.data||[])[0]||{};const sel=$('pls').value;
  $('pls').innerHTML=pls.map(x=>`<option value="${x.id}">${x.private?'🔒 ':''}${esc(x.name)}</option>`).join('');if(sel)$('pls').value=sel;renderT();
 }
@@ -179,7 +185,7 @@ function renderT(){const id=$('pls').value;$('tl').innerHTML=trs.filter(t=>t.pla
  $('tl').querySelectorAll('[data-x]').forEach(e=>e.onclick=async()=>{await sb.from('tracks').delete().eq('id',e.dataset.x);loadMusic()})}
 $('npl').onclick=async()=>{const n=prompt('Nome playlist');if(!n)return;await sb.from('playlists').insert({name:n,owner:me.name,private:confirm('Renderla privata (visibile solo a te)? OK = privata')});loadMusic()};
 $('ta').onclick=async()=>{const v=vid($('tu').value);if(!v||!$('pls').value)return alert('Link non valido o nessuna playlist');await sb.from('tracks').insert({playlist:$('pls').value,vid:v,title:$('tt').value||v});$('tu').value=$('tt').value='';loadMusic()};
-$('ytOn').onclick=()=>{if(yt)return;const s=document.createElement('script');s.src='https://www.youtube.com/iframe_api';document.head.append(s);window.onYouTubeIframeAPIReady=()=>{yt=new YT.Player('yt',{height:'180',width:'100%',events:{onReady:()=>{$('ytOn').style.display='none';applyP(true)}}})}};
+$('ytOn').onclick=()=>{if(yt)return;const s=document.createElement('script');s.src='https://www.youtube.com/iframe_api';document.head.append(s);window.onYouTubeIframeAPIReady=()=>{yt=new YT.Player('yt',{height:'200',width:'200',events:{onReady:()=>{$('ytOn').style.display='none';yt.setVolume(+$('vol').value);applyP(true)},onStateChange:e=>{if(e.data===0&&pst.playing)step(1)}}})}};
 $('pp').onclick=()=>{if(!yt)return;const pos=yt.getCurrentTime?yt.getCurrentTime():0;sb.from('player').update(pst.playing?{playing:false,pos}:{playing:true,pos,ref:new Date().toISOString()}).eq('id',1)};
 let lastV;
 function applyP(force){
@@ -204,11 +210,20 @@ function openSettings(){
  if($('pd'))$('pd').onclick=()=>setPin(me.name,null);
  sh.querySelectorAll('[data-z]').forEach(b=>b.onclick=()=>setPin(b.dataset.z,null))}
 async function renderH(){
- const r=await sb.from('handouts').select('*').order('title');const hd=r.data||[];const q=s=>$('hand').querySelector(s);
- $('hand').innerHTML='<div class="row"><button id="hn">+ Nuovo handout</button><small>Visibile solo a rosin e admin</small></div>'+hd.map(h=>`<details><summary>${esc(h.title)}</summary><div class="row"><input data-t="${h.id}" value="${esc(h.title)}" style="flex:1"></div><textarea data-b="${h.id}" style="width:100%;min-height:160px">${esc(h.body)}</textarea><div class="row"><button data-s="${h.id}">Salva</button><button class="g" data-x="${h.id}">Elimina</button></div></details>`).join('');
+ const M=me.role!='player';let qy=sb.from('handouts').select('*').order('title');if(!M)qy=qy.eq('shared',true);
+ const hd=(await qy).data||[],q=x=>$('hand').querySelector(x);
+ $('hand').innerHTML=(M?'<div class="row"><button id="hn">+ Nuovo handout</button><small>Quelli non condivisi li vedono solo rosin e admin</small></div>':'')+(hd.map(h=>M?`<details><summary>${h.shared?'🌐 ':'🔒 '}${esc(h.title)}</summary><div class="row"><input data-t="${h.id}" value="${esc(h.title)}" style="flex:1"></div><textarea data-b="${h.id}" style="width:100%;min-height:160px">${esc(h.body)}</textarea><div class="row"><button data-s="${h.id}">Salva</button><button class="g" data-h="${h.id}">${h.shared?'Smetti di condividere':'Condividi con i giocatori'}</button><button data-f="${h.id}">Fai comparire a tutti ora</button><button class="g" data-x="${h.id}">Elimina</button></div></details>`:`<details><summary>${esc(h.title)}</summary><p style="white-space:pre-wrap">${esc(h.body)}</p></details>`).join('')||'<small>Nessun handout condiviso</small>');
+ const val=i=>({title:q(`[data-t="${i}"]`).value,body:q(`[data-b="${i}"]`).value});
+ if(!M)return;
  $('hn').onclick=async()=>{const t=prompt('Titolo');if(t){await sb.from('handouts').insert({title:t,body:''});renderH()}};
- $('hand').querySelectorAll('[data-s]').forEach(b=>b.onclick=async()=>{const i=b.dataset.s;await sb.from('handouts').update({title:q(`[data-t="${i}"]`).value,body:q(`[data-b="${i}"]`).value}).eq('id',i);alert('Salvato')});
+ $('hand').querySelectorAll('[data-s]').forEach(b=>b.onclick=async()=>{await sb.from('handouts').update(val(b.dataset.s)).eq('id',b.dataset.s);alert('Salvato')});
+ $('hand').querySelectorAll('[data-h]').forEach(b=>b.onclick=async()=>{const h=hd.find(x=>x.id==b.dataset.h);await sb.from('handouts').update({...val(h.id),shared:!h.shared}).eq('id',h.id);renderH()});
+ $('hand').querySelectorAll('[data-f]').forEach(b=>b.onclick=async()=>{const i=b.dataset.f,v=val(i);await sb.from('handouts').update({...v,shared:true}).eq('id',i);await sb.from('settings').upsert({k:'flash',v:{...v,t:Date.now()}});renderH()});
  $('hand').querySelectorAll('[data-x]').forEach(b=>b.onclick=async()=>{if(confirm('Eliminare questo handout?')){await sb.from('handouts').delete().eq('id',b.dataset.x);renderH()}})}
+function showFlash(v){if(!me)return;const f=$('fs');f.innerHTML=`<button class="g" id="fx" style="position:absolute;right:14px;top:14px">Chiudi</button><h1>${esc(v.title)}</h1><div style="white-space:pre-wrap;font-size:22px;line-height:1.5;max-width:800px;margin:auto;text-align:left">${esc(v.body)}</div>`;f.style.display='block';$('fx').onclick=()=>f.style.display='none'}
+function step(d){const t=trs.find(x=>x.vid==pst.vid);if(!t)return;const l=trs.filter(x=>x.playlist==t.playlist),n=l[l.indexOf(t)+d];
+ sb.from('player').update(n?{vid:n.vid,title:n.title,playing:true,pos:0,ref:new Date().toISOString()}:{playing:false,pos:0}).eq('id',1).eq('vid',pst.vid)}
+$('pv0').onclick=()=>step(-1);$('nx').onclick=()=>step(1);$('vol').oninput=()=>{if(yt&&yt.setVolume)yt.setVolume(+$('vol').value)};
 // admin: nuovo utente
 (function(){const b=document.createElement('button');b.className='g';b.textContent='+ utente';b.onclick=async()=>{const n=prompt('Nome nuovo utente');if(n){await sb.from('users').insert({name:n});alert('Aggiunto: ricarica la pagina')}};$('hd').insertBefore(b,$('out'));
  new MutationObserver(()=>{b.style.display=me&&me.role=='admin'?'':'none'}).observe($('who'),{childList:true,characterData:true,subtree:true})})();
