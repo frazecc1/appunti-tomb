@@ -1,6 +1,14 @@
 <!doctype html>
 <html lang="it"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="icon-192.png">
+<meta name="theme-color" content="#10170f">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Tomb">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
 <title>Appunti · Tomb of Annihilation</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
@@ -566,4 +574,39 @@ if(fail(await sb.storage.from('files').upload(p,s)))return;const i=pos==null?ta.
   draw();
  };
 })();
+// ---- BLOCCO CALIBRAZIONE (bloccabile) ----
+(function(){
+ let locked=false;const bL=document.createElement('button');bL.className='g';$('cal').append(bL);
+ const apply=()=>{['cR','cX','cY','nR','nX','nY','cS'].forEach(i=>$(i).disabled=locked);bL.textContent=locked?'🔓 Sblocca calibrazione':'🔒 Salva e blocca'};
+ bL.onclick=async()=>{
+  if(locked){if(!confirm('Sbloccare la calibrazione? Se sposti la griglia, le note restano sulle vecchie coordinate.'))return;locked=false}
+  else{if(!confirm('Salvare la griglia attuale e bloccarla per tutti?'))return;const a=await sb.from('settings').upsert({k:'grid',v:{R:grid.R,ox:grid.ox,oy:grid.oy}});if(a.error)return alert('Errore: '+a.error.message);locked=true}
+  const e=await sb.from('settings').upsert({k:'gridlock',v:{on:locked}});if(e.error){locked=!locked;alert('Errore: '+e.error.message)}apply()};
+ apply();
+ const old=start;start=async function(u){await old(u);const r=await sb.from('settings').select('*').eq('k','gridlock');locked=!!(r.data&&r.data[0]&&r.data[0].v&&r.data[0].v.on);apply()};
+})();
+// ---- PNG E LUOGHI ----
+const ev=mkV('ents');sc.after(ev);
+$('tS').after(mkB('tE','PNG e luoghi','E'));
+let ef='',eq='',entCh=null;
+const _sh3=show;show=function(t){_sh3(t);ev.style.display=t=='E'?'block':'none';if(t=='E')renderE();
+ if(t=='E'&&!entCh&&me.role=='player')entCh=sb.channel('ent').on('postgres_changes',{event:'*',schema:'public',table:'entities'},()=>{if(ev.style.display=='block')renderE()}).subscribe()};
+function goHex(id){show('M');if(innerWidth<=700)openHex(id);else{sel=id;draw();pv()}}
+async function renderE(){
+ const M=me.role!='player';let q=sb.from('entities').select('*').order('name');if(!M)q=q.eq('shared',true);
+ const r=await q;if(r.error){ev.innerHTML='<p>Errore: '+esc(r.error.message)+'<br>Esegui lo script png-luoghi.sql su Supabase.</p>';return}
+ const D=(r.data||[]).filter(x=>(!ef||x.kind==ef)&&(!eq||(x.name+' '+x.body).toLowerCase().includes(eq.toLowerCase())));
+ const im=x=>x.img?`<img src="${U(x.img)}" style="width:100%;max-height:220px;object-fit:cover;border-radius:6px;margin-bottom:6px">`:'';
+ const box='padding:10px;background:var(--pn);border:1px solid #3a4a35;border-radius:8px';
+ const cP=x=>`<div class="ec" style="${box}">${im(x)}<b>${esc(x.name)}</b> <small>${x.kind=='png'?'PNG':'Luogo'}</small><p style="white-space:pre-wrap;font-size:15px">${esc(x.body)}</p>${x.hex?`<button class="g" data-go="${ea(x.hex)}">📍 Sulla mappa (${esc(x.hex)})</button>`:''}</div>`;
+ const cM=x=>`<div class="ec" data-id="${x.id}" style="${box}">${im(x)}<div class="row"><input data-f="name" value="${ea(x.name)}" style="flex:1;min-width:0"><select data-f="kind"><option value="png" ${x.kind=='png'?'selected':''}>PNG</option><option value="luogo" ${x.kind=='luogo'?'selected':''}>Luogo</option></select></div><div class="row"><input data-f="hex" value="${ea(x.hex)}" placeholder="Esagono (es. 12-7)" style="flex:1;min-width:0"></div><textarea data-f="body" style="width:100%;min-height:110px">${esc(x.body)}</textarea><div class="row"><label>📷 <input type="file" accept="image/*" data-img="${x.id}" style="width:150px"></label>${x.img?`<button class="g" data-ri="${x.id}">Togli foto</button>`:''}</div><div class="row"><label><input type="checkbox" data-f="shared" ${x.shared?'checked':''}> Visibile ai giocatori</label><button class="g" data-x="${x.id}" style="margin-left:auto">Elimina</button></div></div>`;
+ ev.innerHTML=`<div style="max-width:1100px;margin:0 auto"><div class="row">${ttl('PNG e luoghi')}<select id="ef"><option value="">Tutti</option><option value="png" ${ef=='png'?'selected':''}>Solo PNG</option><option value="luogo" ${ef=='luogo'?'selected':''}>Solo luoghi</option></select><input id="eq" placeholder="Cerca" value="${ea(eq)}">${M?'<button id="eadd">+ Nuovo</button>':''}</div><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:10px">${D.map(M?cM:cP).join('')||'<small>Niente da mostrare</small>'}</div></div>`;
+ $('ef').onchange=()=>{ef=$('ef').value;renderE()};$('eq').onchange=()=>{eq=$('eq').value;renderE()};
+ if($('eadd'))$('eadd').onclick=async()=>{if(fail(await sb.from('entities').insert({name:'Nuovo',kind:'png',body:'',hex:'',shared:false})))return;renderE()};
+ ev.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>goHex(b.dataset.go));
+ ev.querySelectorAll('[data-f]').forEach(e=>e.onchange=async()=>{await chk(sb.from('entities').update({[e.dataset.f]:e.type=='checkbox'?e.checked:e.value}).eq('id',e.closest('.ec').dataset.id))});
+ ev.querySelectorAll('[data-img]').forEach(e=>e.onchange=async()=>{const f=e.files[0];if(!f)return;const id=e.dataset.img,s=await shrink(f,800),p='entities/'+id+'_'+Date.now()+'.webp';if(fail(await sb.storage.from('files').upload(p,s)))return;if(await chk(sb.from('entities').update({img:p}).eq('id',id)))renderE()});
+ ev.querySelectorAll('[data-ri]').forEach(b=>b.onclick=async()=>{if(await chk(sb.from('entities').update({img:null}).eq('id',b.dataset.ri)))renderE()});
+ ev.querySelectorAll('[data-x]').forEach(b=>b.onclick=async()=>{if(confirm('Eliminare questa scheda?')&&await chk(sb.from('entities').delete().eq('id',b.dataset.x)))renderE()})}
+
 </script></body></html>
