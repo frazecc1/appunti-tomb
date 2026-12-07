@@ -228,4 +228,53 @@ $('pv0').onclick=()=>step(-1);$('nx').onclick=()=>step(1);$('vol').oninput=()=>{
 (function(){const b=document.createElement('button');b.className='g';b.textContent='+ utente';b.onclick=async()=>{const n=prompt('Nome nuovo utente');if(n){await sb.from('users').insert({name:n});alert('Aggiunto: ricarica la pagina')}};$('hd').insertBefore(b,$('out'));
  new MutationObserver(()=>{b.style.display=me&&me.role=='admin'?'':'none'}).observe($('who'),{childList:true,characterData:true,subtree:true})})();
 init();
+// ---- FIX MUSICA: incolla questo blocco subito PRIMA dell'ultima riga "init();" ----
+let ytReq=false,pLast=0;
+const iso=()=>new Date().toISOString();
+const tms=s=>{if(!s)return Date.now();let x=String(s).replace(' ','T');if(!/(Z|[+-]\d\d(:?\d\d)?)$/.test(x))x+='Z';const v=new Date(x).getTime();return isNaN(v)?Date.now():v};
+const elapsed=()=>(+pst.pos||0)+(pst.playing?(Date.now()-tms(pst.ref))/1000:0);
+
+// scrive lo stato su Supabase, mostra gli errori e applica subito in locale
+async function setP(v,g){
+pLast=Date.now();
+let q=sb.from('player').update(v).eq('id',1);if(g)q=q.eq('vid',g);
+let r=await q.select();
+if(r.error)return alert('Errore musica: '+r.error.message);
+if(!r.data||!r.data.length){if(g)return;r=await sb.from('player').upsert({id:1,...v}).select();if(r.error||!r.data||!r.data.length)return alert('Errore musica: '+(r.error?r.error.message:'tabella player non aggiornabile (permessi?)'))}
+pst=r.data[0];applyP()}
+
+// crea il player YouTube (il tap su ▶ / ⏯ / Attiva audio fa da gesto utente)
+function initYT(){
+if(yt||ytReq)return;ytReq=true;
+const d=$('yt');if(d&&d.tagName=='DIV'){const w=document.createElement('div');w.style.cssText='position:fixed;right:0;bottom:0;width:200px;height:200px;opacity:0;pointer-events:none;overflow:hidden';d.removeAttribute('style');d.parentNode.insertBefore(w,d);w.append(d)}
+const mk=()=>{yt=new YT.Player('yt',{height:'200',width:'200',playerVars:{playsinline:1},events:{
+onReady:()=>{$('ytOn').style.display='none';yt.setVolume(+$('vol').value);applyP(true)},
+onStateChange:e=>{if(e.data===0&&pst.playing){const dur=yt.getDuration?yt.getDuration():0;if(dur&&elapsed()>dur+20)setP({playing:false,pos:0},pst.vid);else step(1)}},
+onError:e=>{$('np').textContent='⚠ '+(pst.title||'')+': '+({2:'link non valido',100:'video non trovato o privato',101:'embed disattivato dal proprietario',150:'embed disattivato dal proprietario'}[e.data]||'errore '+e.data)}}})};
+if(window.YT&&YT.Player)mk();else{window.onYouTubeIframeAPIReady=mk;const s=document.createElement('script');s.src='https://www.youtube.com/iframe_api';s.onerror=()=>{ytReq=false;$('np').textContent='⚠ YouTube non raggiungibile (adblock?)'};document.head.append(s)}}
+
+applyP=function(force){
+$('np').textContent=pst.title?(pst.playing?'▶ ':'⏸ ')+pst.title:'Nessun brano';
+if(!yt||!yt.loadVideoById||!pst.vid)return;
+const t=Math.max(0,elapsed());
+if(pst.vid!=lastV||force){lastV=pst.vid;pst.playing?yt.loadVideoById(pst.vid,t):yt.cueVideoById(pst.vid,t);return}
+if(Math.abs(yt.getCurrentTime()-t)>3)yt.seekTo(t,true);
+pst.playing?yt.playVideo():yt.pauseVideo()};
+
+step=function(d){const t=trs.find(x=>x.vid==pst.vid);if(!t)return;const l=trs.filter(x=>x.playlist==t.playlist),n=l[l.indexOf(t)+d];
+setP(n?{vid:n.vid,title:n.title,playing:true,pos:0,ref:iso()}:{playing:false,pos:0},pst.vid)};
+
+renderT=function(){const id=$('pls').value;$('tl').innerHTML=trs.filter(t=>t.playlist==id).map(t=>`<div class="tr"><span data-p="${t.id}">▶ ${esc(t.title)}</span><button class="g" data-r="${t.id}">✎</button><button class="g" data-x="${t.id}">✕</button></div>`).join('')||'<small>Playlist vuota</small>';
+$('tl').querySelectorAll('[data-p]').forEach(e=>e.onclick=()=>{initYT();const t=trs.find(x=>x.id==e.dataset.p);setP({vid:t.vid,title:t.title,playing:true,pos:0,ref:iso()})});
+$('tl').querySelectorAll('[data-r]').forEach(e=>e.onclick=async()=>{const n=prompt('Nuovo nome');if(n){await sb.from('tracks').update({title:n}).eq('id',e.dataset.r);loadMusic()}});
+$('tl').querySelectorAll('[data-x]').forEach(e=>e.onclick=async()=>{await sb.from('tracks').delete().eq('id',e.dataset.x);loadMusic()});
+applyP()};
+$('pls').onchange=renderT;
+
+$('pp').onclick=()=>{initYT();if(!pst.vid)return;setP(pst.playing?{playing:false,pos:yt&&yt.getCurrentTime?yt.getCurrentTime():elapsed()}:{playing:true,pos:+pst.pos||0,ref:iso()})};
+$('ytOn').onclick=initYT;
+
+// sincronizzazione di riserva: se il realtime non arriva, ricontrolla lo stato ogni 5 secondi
+setInterval(async()=>{if(!me)return;const t0=Date.now();try{const r=await sb.from('player').select('*').eq('id',1),n=(r.data||[])[0];if(!n||t0<pLast)return;if(['vid','title','playing','pos','ref'].some(k=>n[k]!==pst[k])){pst=n;applyP()}}catch(e){}},5000);
+// ---- FINE FIX MUSICA ----
 </script></body></html>
