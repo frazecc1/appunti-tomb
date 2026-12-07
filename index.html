@@ -460,4 +460,24 @@ pgl.querySelectorAll('.ln').forEach(e=>e.onclick=()=>{sT=e.dataset.n;show('S')})
 const _ap2=applyProfile;applyProfile=function(){_ap2();renderPG()};
 const _rs=renderS;renderS=async function(){await _rs();if(!sT)return;const n=sT;sT=null;const h=[...sc.querySelectorAll('h3')].find(x=>x.textContent.trim()==nick(n));if(h){h.scrollIntoView({block:'start'});h.style.color='var(--gold)'}};
 // ---- FINE NOVITÀ 2 ----
+// ---- NOVITÀ 3 (immagini negli handout): incolla SOTTO "// ---- FINE NOVITÀ 2 ----" e SOPRA "init();" ----
+const rich=t=>esc(t).replace(/\[img:([\w./-]+)\]/g,(m,p)=>`<img src="${U(p)}" style="max-width:100%;display:block;margin:10px auto;border-radius:8px">`);
+
+// comparsa a tutti ora: mostra anche le immagini
+showFlash=function(v){if(!me)return;const f=$('fs');f.innerHTML=`<button class="g" id="fx" style="position:absolute;right:14px;top:14px">Chiudi</button><h1>${esc(v.title)}</h1><div style="white-space:pre-wrap;font-size:22px;line-height:1.5;max-width:800px;margin:auto;text-align:left">${rich(v.body)}</div>`;f.style.display='block';$('fx').onclick=()=>f.style.display='none'};
+
+const _rh=renderH;renderH=async function(){await _rh();const H=$('hand');
+// giocatori: le immagini compaiono nel testo dell'handout
+if(me.role=='player'){H.querySelectorAll('details > p').forEach(p=>p.innerHTML=rich(p.textContent));return}
+// master/admin: pulsante per inserire immagini + anteprima
+H.querySelectorAll('textarea[data-b]').forEach(ta=>{
+const d=document.createElement('div');d.innerHTML='<div class="row"><input type="file" accept="image/*" class="hf"><button class="g hu">+ Inserisci immagine</button></div><div class="hp"></div>';ta.after(d);
+const box=d.querySelector('.hp');let pos=null;['keyup','click','blur'].forEach(ev=>ta.addEventListener(ev,()=>pos=ta.selectionStart));
+const sv=()=>chk(sb.from('handouts').update({body:ta.value}).eq('id',ta.dataset.b));
+const pr=()=>{box.innerHTML=[...ta.value.matchAll(/\[img:([\w./-]+)\]/g)].map(m=>`<span style="position:relative;display:inline-block;margin:4px"><img src="${U(m[1])}" style="height:90px;border-radius:6px"><button class="g" data-rm="${m[1]}" style="position:absolute;top:0;right:0;padding:0 6px" title="Togli immagine">✕</button></span>`).join('');
+box.querySelectorAll('[data-rm]').forEach(b=>b.onclick=async()=>{ta.value=ta.value.replace('[img:'+b.dataset.rm+']','');await sv();await sb.storage.from('files').remove([b.dataset.rm]);pr()})};
+ta.oninput=pr;pr();
+d.querySelector('.hu').onclick=async()=>{const f=d.querySelector('.hf').files[0];if(!f)return;const s=await shrink(f,1600),p='handouts/'+ta.dataset.b+'/'+Date.now()+'.webp';
+if(fail(await sb.storage.from('files').upload(p,s)))return;const i=pos==null?ta.value.length:pos;ta.value=ta.value.slice(0,i)+'\n[img:'+p+']\n'+ta.value.slice(i);pos=null;await sv();pr()}})};
+// ---- FINE NOVITÀ 3 ----
 </script></body></html>
