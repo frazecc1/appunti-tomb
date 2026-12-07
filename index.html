@@ -12,7 +12,9 @@ button{background:var(--gold);color:#1a1405;border:0;font-weight:bold;cursor:poi
 button.g{background:#0b110a;color:var(--ink);border:1px solid #3a4a35;font-weight:normal}
 header{display:flex;gap:8px;align-items:center;padding:8px 10px;background:var(--pn);border-bottom:1px solid #3a4a35}
 header b{flex:1;font-size:15px}
-#login{padding:24px;max-width:420px;margin:auto}
+body.lg{background:url(sfondo.jpg) center/cover fixed #10170f}
+#login{padding:24px;max-width:420px;margin:auto;background:rgba(16,23,15,.8);border-radius:12px;border:1px solid #3a4a35}
+#err{color:#ff9d8f;font-size:14px;white-space:pre-wrap}
 #login button{display:block;width:100%;margin:8px 0;padding:14px;font-size:18px}
 h1{color:var(--gold);font-weight:normal}
 .view{flex:1;overflow:auto;position:relative}
@@ -30,8 +32,8 @@ h1{color:var(--gold);font-weight:normal}
 .tr{display:flex;gap:6px;align-items:center;padding:8px;border-bottom:1px solid #2a3a27}.tr span{flex:1}
 a{color:var(--gold)}
 #cal{display:none;padding:8px;background:var(--pn);gap:8px;flex-wrap:wrap;align-items:center;font-size:13px}
-</style></head><body>
-<div id="login"><h1>Chi sei?</h1><div id="ulist"></div></div>
+</style></head><body class="lg">
+<div id="login"><h1>Chi sei?</h1><div id="ulist"></div><div id="err"></div></div>
 <header id="hd" style="display:none"><b id="who"></b><button class="g" id="tM">Mappa</button><button class="g" id="tN">Musica</button><button class="g" id="out">Esci</button></header>
 <div id="cal"><label>Raggio <input id="cR" type="range" min="6" max="16" step="0.05"></label><label>X <input id="cX" type="range" min="-30" max="40" step="0.25"></label><label>Y <input id="cY" type="range" min="-30" max="40" step="0.25"></label><button id="cS">Salva</button></div>
 <div class="view" id="mapv" style="display:none"><div id="wrap"><img id="map" src="map.jpg" alt="Mappa di Chult"><svg id="ov" viewBox="0 0 946 1283"></svg></div>
@@ -50,14 +52,17 @@ let me,users=[],hexes={},sec={},files=[],pls=[],trs=[],pst={},yt,grid={R:10.5,ox
 const lab=u=>u.role=='master'?u.name+' - master':u.name;
 const ICONS=['','⚔️','💀','🏕️','🏛️','🐉','🦖','💰','❓','⚠️','🌋','🌴','🏴‍☠️','🗝️'];
 async function init(){
- const r=await sb.from('users').select('*').order('name');users=r.data||[];
+ let r;try{r=await sb.from('users').select('*').order('name')}catch(e){r={error:e}}
+ users=r.data||[];
+ if(r.error)$('err').textContent='Errore nel caricare gli utenti: '+(r.error.message||r.error)+'\nControlla di aver eseguito setup.sql su Supabase.';
+ else if(!users.length)$('err').textContent='Nessun utente trovato: esegui setup.sql su Supabase.';
  $('ulist').innerHTML='';users.forEach(u=>{const b=document.createElement('button');b.textContent=lab(u);b.onclick=()=>{localStorage.me=u.name;start(u)};$('ulist').append(b)});
  const s=users.find(u=>u.name==localStorage.me);if(s)start(s);
  if(u0()){}
 }
 function u0(){return false}
 async function start(u){
- me=u;$('login').style.display='none';$('hd').style.display='flex';$('who').textContent=lab(u);
+ me=u;document.body.classList.remove('lg');$('login').style.display='none';$('hd').style.display='flex';$('who').textContent=lab(u);
  $('cal').style.display='none';show('M');await load();await loadMusic();
  sb.channel('rt').on('postgres_changes',{event:'*',schema:'public'},p=>{
   if(p.table=='player'){pst=p.new;applyP()}else if(p.table=='playlists'||p.table=='tracks')loadMusic();else load()}).subscribe();
