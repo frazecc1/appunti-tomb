@@ -82,11 +82,12 @@ async function load(){
  if(g.data&&g.data[0])Object.assign(grid,g.data[0].v,{on:grid.on});
  ['R','X','Y'].forEach((k,i)=>$('c'+k).value=[grid.R,grid.ox,grid.oy][i]);draw();pv();
 }
-const cen=(c,r)=>{const w=Math.sqrt(3)*grid.R;return[grid.ox+c*w+(r&1)*w/2,grid.oy+r*1.5*grid.R]};
-const poly=(x,y,R)=>Array.from({length:6},(_,i)=>{const a=Math.PI/180*(60*i-30);return(x+R*Math.cos(a)).toFixed(1)+','+(y+R*Math.sin(a)).toFixed(1)}).join(' ');
+const S3=Math.sqrt(3);
+const cen=(c,r)=>[grid.ox+c*1.5*grid.R,grid.oy+r*S3*grid.R+(c&1)*S3*grid.R/2];
+const poly=(x,y,R)=>Array.from({length:6},(_,i)=>{const a=Math.PI/180*(60*i);return(x+R*Math.cos(a)).toFixed(1)+','+(y+R*Math.sin(a)).toFixed(1)}).join(' ');
 function draw(){
  let s='';const R=grid.R;
- if(grid.on){let d='';for(let r=0;r<H/(1.5*R);r++)for(let c=0;c<W/(Math.sqrt(3)*R);c++){const[x,y]=cen(c,r);d+='M'+poly(x,y,R).replace(/ /g,'L')+'Z'}s+=`<path d="${d}" fill="none" stroke="${grid.col}" stroke-width="${grid.w}"/>`}
+ if(grid.on){let d='';for(let r=0;r<H/(S3*R)+1;r++)for(let c=0;c<W/(1.5*R)+1;c++){const[x,y]=cen(c,r);d+='M'+poly(x,y,R).replace(/ /g,'L')+'Z'}s+=`<path d="${d}" fill="none" stroke="${grid.col}" stroke-width="${grid.w}"/>`}
  const ids=new Set([...Object.keys(hexes).filter(k=>hexes[k].pub||hexes[k].icon),...Object.keys(sec).filter(k=>sec[k].body),...files.map(f=>f.hex)]);
  ids.forEach(id=>{const[c,r]=id.split('-').map(Number);const[x,y]=cen(c,r);const ic=hexes[id]&&hexes[id].icon;
   s+=`<polygon points="${poly(x,y,R)}" fill="#c9a24b" fill-opacity=".35" stroke="#c9a24b" stroke-width="1"/>`;
@@ -106,8 +107,9 @@ $('cW').oninput=()=>{grid.w=+$('cW').value;grid.on=true;draw()};
 ['#ffffff','#000000','#ff2a2a','#ffe600','#00e5ff','#ff3df2','#3dff6a'].forEach(c=>{const b=document.createElement('button');b.style.cssText='width:30px;height:30px;padding:0;background:'+c+';border:2px solid #888';b.onclick=()=>{$('cC').value=c;$('cC').oninput()};$('sw').append(b)});$('zi').onclick=()=>sz(.5);$('zo').onclick=()=>sz(-.5);
 const hexAt=e=>{
  const b=$('ov').getBoundingClientRect(),px=(e.clientX-b.left)/b.width*W,py=(e.clientY-b.top)/b.height*H;
- const r0=Math.round((py-grid.oy)/(1.5*grid.R));let best,bd=1e9;
- for(let r=r0-1;r<=r0+1;r++)for(let c=Math.floor((px-grid.ox)/(Math.sqrt(3)*grid.R))-1;c<=Math.floor((px-grid.ox)/(Math.sqrt(3)*grid.R))+2;c++){const[x,y]=cen(c,r),d=(x-px)**2+(y-py)**2;if(d<bd){bd=d;best=c+'-'+r}}
+ const c0=Math.round((px-grid.ox)/(1.5*grid.R));let best,bd=1e9;
+ for(let c=c0-1;c<=c0+1;c++){const r0=Math.round((py-grid.oy-(c&1)*S3*grid.R/2)/(S3*grid.R));
+  for(let r=r0-1;r<=r0+1;r++){const[x,y]=cen(c,r),d=(x-px)**2+(y-py)**2;if(d<bd){bd=d;best=c+'-'+r}}}
  return best};
 const hl=id=>{const h=$('hv');if(!h)return;if(!id){h.style.display='none';return}const[c,r]=id.split('-').map(Number),[x,y]=cen(c,r);h.setAttribute('points',poly(x,y,grid.R));h.style.display=''};
 const ov=$('ov');
