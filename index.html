@@ -480,4 +480,30 @@ ta.oninput=pr;pr();
 d.querySelector('.hu').onclick=async()=>{const f=d.querySelector('.hf').files[0];if(!f)return;const s=await shrink(f,1600),p='handouts/'+ta.dataset.b+'/'+Date.now()+'.webp';
 if(fail(await sb.storage.from('files').upload(p,s)))return;const i=pos==null?ta.value.length:pos;ta.value=ta.value.slice(0,i)+'\n[img:'+p+']\n'+ta.value.slice(i);pos=null;await sv();pr()}})};
 // ---- FINE NOVITÀ 3 ----
+ // mappe.js — incolla questo blocco sopra l'ultima riga init(); (dopo novita3.js)
+// Solo il master vede il tasto per passare dalla mappa muta (map.jpg) a quella completa (completa.jpg).
+(function(){
+ const img=$('map'),ov=$('ov');
+ // la griglia si adatta all'immagine anche se completa.jpg ha una risoluzione diversa (stessa zona ritagliata)
+ ov.setAttribute('preserveAspectRatio','none');
+ const b=document.createElement('button');
+ b.id='mp';b.className='g';b.style.cssText='height:50px;padding:0;font-size:11px;line-height:1.1;display:none';
+ $('sl').append(b);
+ let full=false;
+ function setMap(f){
+  full=f;img.src=f?'completa.jpg':'map.jpg';
+  b.innerHTML=(f?'🧭':'🗺️')+'<br>'+(f?'completa':'muta');
+  b.title=f?'Stai vedendo la mappa completa (solo tu)':'Stai vedendo la mappa muta';
+  localStorage.mapFull=f?'1':'';
+ }
+ img.addEventListener('error',()=>{if(full){setMap(false);alert('completa.jpg non trovata nella radice del sito')}});
+ b.onclick=()=>setMap(!full);
+ const oldStart=start;
+ start=async function(u){
+  await oldStart(u);
+  const m=u&&u.role=='master';
+  b.style.display=m?'':'none';
+  setMap(m&&localStorage.mapFull=='1');
+ };
+})();
 </script></body></html>
