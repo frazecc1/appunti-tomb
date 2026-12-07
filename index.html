@@ -506,4 +506,64 @@ if(fail(await sb.storage.from('files').upload(p,s)))return;const i=pos==null?ta.
   setMap(m&&localStorage.mapFull=='1');
  };
 })();
+ // esplora.js — incolla sopra l'ultima riga init(); DOPO mappe.js
+// X rossa (solo master), bandierina del gruppo, esagono scelto lampeggiante per il master, conferma per i passi adiacenti.
+(function(){
+ const ov=$('ov'),S=Math.sqrt(3);
+ let st={flag:null,pick:null,x:[]},tool=null,ch=null;
+ const css=document.createElement('style');
+ css.textContent='@keyframes bl{0%,100%{opacity:.1}50%{opacity:.85}}.blink{animation:bl .9s infinite}#sl .on{background:#ff4d4d;color:#fff}';
+ document.head.append(css);
+ const mk=(id,html,title)=>{const b=document.createElement('button');b.className='g';b.style.cssText='height:44px;padding:0;font-size:20px;display:none';b.innerHTML=html;b.title=title;$('sl').append(b);return b};
+ const bx=mk('x','✖','Segna/togli la X rossa (solo master)'),bf=mk('f','🚩','Sposta la bandierina qui (solo master)');
+ const setTool=t=>{tool=tool==t?null:t;bx.classList.toggle('on',tool=='x');bf.classList.toggle('on',tool=='f')};
+ bx.onclick=()=>setTool('x');bf.onclick=()=>setTool('f');
+
+ const put=(k,v)=>sb.from('settings').upsert({k,v}).then(r=>{if(r.error)alert('Salvataggio non riuscito: '+r.error.message)});
+ function setFlag(id){st.flag=id;st.pick=null;put('flag',{id,by:me.name,t:Date.now()});put('pick',{id:null});draw()}
+ function toggleX(id){const i=st.x.indexOf(id);i<0?st.x.push(id):st.x.splice(i,1);put('xmarks',{ids:st.x});draw()}
+ // vicini in una griglia a colonne dispari abbassate
+ function adj(a,b){const[c,r]=a.split('-').map(Number),[d,q]=b.split('-').map(Number);
+  if(c==d)return Math.abs(r-q)==1;if(Math.abs(c-d)!=1)return false;
+  return (c&1)?(q==r||q==r+1):(q==r-1||q==r)}
+
+ // disegno extra sopra a quello esistente
+ const oldDraw=draw;
+ draw=function(){oldDraw.apply(this,arguments);extra()};
+ function extra(){
+  const R=grid.R,M=me&&me.role=='master',P=id=>{const[c,r]=id.split('-').map(Number);return cen(c,r)};let s='';
+  if(M&&st.pick&&st.pick!=st.flag){const[x,y]=P(st.pick);s+=`<polygon class="blink" points="${poly(x,y,R)}" fill="#ffe000" stroke="#ff5a00" stroke-width="2"/>`}
+  if(M)st.x.forEach(id=>{const[x,y]=P(id),a=R*.7;s+=`<path d="M${x-a} ${y-a}L${x+a} ${y+a}M${x+a} ${y-a}L${x-a} ${y+a}" stroke="#e01818" stroke-width="${R*.3}" stroke-linecap="round" fill="none"/>`});
+  if(st.flag){const[x,y]=P(st.flag);s+=`<polygon points="${poly(x,y,R)}" fill="none" stroke="#00e5ff" stroke-width="1.6"/><text x="${x}" y="${y+R*.55}" font-size="${R*1.6}" text-anchor="middle">🚩</text>`}
+  ov.insertAdjacentHTML('beforeend',`<g style="pointer-events:none">${s}</g>`);
+ }
+
+ // clic: strumenti del master, scelta dei giocatori e conferma del passo
+ const prev=ov.onclick;
+ ov.onclick=function(e){
+  const id=hexAt(e),M=me.role=='master';
+  if(M&&tool){tool=='x'?toggleX(id):setFlag(id);return}
+  if(prev)prev.call(this,e);
+  if(M)return;
+  st.pick=id;put('pick',{id,by:me.name,t:Date.now()});draw();
+  if(st.flag&&id!=st.flag&&adj(st.flag,id))
+   setTimeout(()=>{if(confirm('Sei sicuro? Avete deciso di andare qui ('+id+')?'))setFlag(id)},60);
+ };
+
+ function apply(k,v){
+  if(k=='flag')st.flag=v&&v.id||null;
+  else if(k=='pick')st.pick=v&&v.id||null;
+  else if(k=='xmarks')st.x=v&&v.ids||[];
+  else return;draw();
+ }
+ const oldStart=start;
+ start=async function(u){
+  await oldStart(u);
+  const M=u.role=='master';bx.style.display=bf.style.display=M?'':'none';
+  const r=await sb.from('settings').select('*').in('k',M?['flag','pick','xmarks']:['flag']);
+  (r.data||[]).forEach(x=>apply(x.k,x.v));
+  if(!ch)ch=sb.channel('esplora').on('postgres_changes',{event:'*',schema:'public',table:'settings'},p=>{if(p.new&&p.new.k&&(M||p.new.k=='flag'))apply(p.new.k,p.new.v)}).subscribe();
+  draw();
+ };
+})();
 </script></body></html>
